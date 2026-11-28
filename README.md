@@ -18,6 +18,9 @@ Transforms (and optionally merges) Apex code coverage JSON from Salesforce deplo
 > - The Salesforce CLI plugin requires Node.js 22.22.2 or later. `apex-code-coverage-transformer-core` still supports Node.js 22.19.
 > - With sfdx-hardis, the [hook](#automatic-transformation-hook) now runs through [sfdx-hardis events](#sfdx-hardis-events), which need sfdx-hardis 8.25.0 or later. With an older sfdx-hardis, upgrade it or run `sf acc-transformer transform` after the sfdx-hardis command.
 
+> [!NOTE]
+> This plugin handles **Apex** coverage only. For Flow test coverage, see [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage).
+
 <details>
   <summary>Table of Contents</summary>
 
