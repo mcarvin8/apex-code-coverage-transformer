@@ -27,11 +27,14 @@ function escapeData(value: string): string {
 export function generateGitHubActions(
   coverageObj: GitHubActionsCoverageObject,
   maxAnnotations = DEFAULT_MAX_ANNOTATIONS,
+  label = 'Apex',
 ): string {
   const { summary, uncoveredLines } = coverageObj;
+  const summaryTitle = escapeProperty(`${label} Code Coverage`);
+  const lineTitle = escapeProperty(`Uncovered ${label} line`);
   const overall = formatPercent(summary.lineRate);
 
-  const summaryLine = `::notice title=Apex Code Coverage::Overall coverage ${escapeData(
+  const summaryLine = `::notice title=${summaryTitle}::Overall coverage ${escapeData(
     overall,
   )} (${summary.coveredLines}/${summary.totalLines} lines, ${summary.uncoveredLines} uncovered across ${
     summary.fileCount
@@ -42,14 +45,14 @@ export function generateGitHubActions(
 
   const annotations = visible.map(
     ({ filePath, lineNumber }) =>
-      `::warning file=${escapeProperty(filePath)},line=${lineNumber},title=Uncovered Apex line::Line ${lineNumber} is not covered by any Apex test`,
+      `::warning file=${escapeProperty(filePath)},line=${lineNumber},title=${lineTitle}::Line ${lineNumber} is not covered by any Apex test`,
   );
 
   const lines = [summaryLine, ...annotations];
 
   if (truncated > 0) {
     lines.push(
-      `::notice title=Apex Code Coverage::${truncated} additional uncovered line${truncated === 1 ? '' : 's'} not shown. GitHub Actions limits annotations per step.`,
+      `::notice title=${summaryTitle}::${truncated} additional uncovered line${truncated === 1 ? '' : 's'} not shown. GitHub Actions limits annotations per step.`,
     );
   }
 

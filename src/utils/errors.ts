@@ -1,6 +1,11 @@
 'use strict';
 
-export type CoverageErrorCode = 'UNKNOWN_INPUT_FORMAT' | 'MIXED_INPUT_TYPES' | 'UNSUPPORTED_FORMAT' | 'NO_SFDX_PROJECT';
+export type CoverageErrorCode =
+  | 'UNKNOWN_INPUT_FORMAT'
+  | 'MIXED_INPUT_TYPES'
+  | 'UNSUPPORTED_FORMAT'
+  | 'NO_SFDX_PROJECT'
+  | 'INVALID_LINE_COVERAGE';
 
 /**
  * Error thrown by the transformer for known failure cases.

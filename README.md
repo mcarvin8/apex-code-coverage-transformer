@@ -620,9 +620,38 @@ const markdown = reports.find((r) => r.format === 'markdown')?.content;
 | `minCoverage`              | none            | Sets `passed: false` when overall coverage is below this percentage. Nothing is thrown.     |
 | `maxAnnotations`           | `50`            | Annotation limit for the `github-actions` format.                                           |
 
-Known failures throw a `CoverageError` with a `code`: `UNKNOWN_INPUT_FORMAT`, `MIXED_INPUT_TYPES`, `UNSUPPORTED_FORMAT`, or `NO_SFDX_PROJECT`. Unreadable input files are skipped with a warning.
+Known failures throw a `CoverageError` with a `code`: `UNKNOWN_INPUT_FORMAT`, `MIXED_INPUT_TYPES`, `UNSUPPORTED_FORMAT`, `NO_SFDX_PROJECT`, or `INVALID_LINE_COVERAGE`. Unreadable input files are skipped with a warning.
 
 Everything exported from the package root follows semver. Deep imports are not supported.
+
+### Line coverage from other sources
+
+`renderCoverage` writes any per-file line coverage in every supported format, for coverage that doesn't come from the Salesforce CLI, such as Flow element coverage from [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). It needs no `sfdx-project.json`, and paths are written as given.
+
+```ts
+import { renderCoverage } from 'apex-code-coverage-transformer-core';
+
+const { summary, reports } = await renderCoverage({
+  files: [
+    {
+      path: 'force-app/main/default/flows/Close_Cases.flow-meta.xml',
+      lines: { 12: 1, 18: 1, 30: 0 }, // line number -> hit count; 0 is uncovered
+    },
+  ],
+  formats: ['sonar', 'markdown'],
+  outputReport: 'coverage/flow-coverage.xml',
+  label: 'Flow', // Markdown heading becomes "Flow Code Coverage Report"
+});
+```
+
+Each file takes a `path`, its `lines`, and an optional `name` (defaults to the file name up to its first dot). Lines left out aren't coverable, and a hit count above 0 counts as covered. A path listed more than once has its covered lines unioned. `renderCoverage` takes the same `formats`, `outputReport`, `write`, `excludePatterns`, `minCoverage` and `maxAnnotations` options as `transformCoverage`, returns the same result, and adds two more:
+
+| Option  | Default         | Description                                                                             |
+| ------- | --------------- | --------------------------------------------------------------------------------------- |
+| `cwd`   | `process.cwd()` | Directory the paths are relative to. The `html` format reads source files from it.      |
+| `label` | `Apex`          | What the coverage measures, used in the `markdown` heading and `github-actions` titles. |
+
+Invalid input, such as a missing path, a line number below 1, or a negative hit count, throws a `CoverageError` with the code `INVALID_LINE_COVERAGE`.
 
 ## Troubleshooting
 

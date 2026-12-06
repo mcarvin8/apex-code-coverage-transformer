@@ -21,6 +21,8 @@ const { summary, reports, warnings, passed } = await transformCoverage({
 });
 ```
 
+For line coverage that doesn't come from the Salesforce CLI, such as Flow element coverage, `renderCoverage` writes the same formats from per-file line hits. See [Line coverage from other sources](https://github.com/mcarvin8/apex-code-coverage-transformer#line-coverage-from-other-sources).
+
 The package is ESM-only and needs Node.js 22.19 or later. See [Programmatic Usage](https://github.com/mcarvin8/apex-code-coverage-transformer#programmatic-usage) for every option, the result shape and error codes.
 
 ## License

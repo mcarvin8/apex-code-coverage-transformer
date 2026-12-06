@@ -24,7 +24,14 @@ export function createHandlers(formats: string[]): Map<string, ReturnType<typeof
   return handlers;
 }
 
-async function loadSourceContent(path: string, context: CoverageProcessingContext): Promise<string | undefined> {
+/**
+ * Read a file's source for the HTML report. Returns undefined, without reading, when no HTML
+ * report is requested, and adds a warning when the file can't be read.
+ */
+export async function loadSourceContent(
+  path: string,
+  context: Pick<CoverageProcessingContext, 'handlers' | 'repoRoot' | 'warnings'>,
+): Promise<string | undefined> {
   if (!context.handlers.has('html')) {
     return undefined;
   }
@@ -87,7 +94,7 @@ async function processEntries<T>(
   return { processed, totalLines, coveredLines, files };
 }
 
-function summarizeFile(
+export function summarizeFile(
   path: string,
   name: string,
   lines: Record<string, number>,
