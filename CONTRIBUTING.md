@@ -4,6 +4,18 @@ Contributions welcome: bug reports, feature requests, doc improvements, and code
 
 **Code changes require a fork.** Do not push branches directly to the main repository.
 
+## Trying a pull request
+
+To try a change before it's released, install the preview build of its pull request. Each pull request has a comment with the command, which installs the Salesforce CLI plugin from [pkg.pr.new](https://pkg.pr.new) instead of npm:
+
+```bash
+sf plugins install https://pkg.pr.new/apex-code-coverage-transformer@<commit>
+```
+
+The plugin isn't signed, so `sf plugins install` asks for confirmation; in CI, pipe `echo y |` into it. To go back to the released version, run `sf plugins install apex-code-coverage-transformer@<version>`.
+
+Pull requests from forks get a preview build too, but no comment, since their workflow token can't write to the pull request. The install command is in the log of the **Preview build** check. Only the plugin gets a preview build; `apex-code-coverage-transformer-core` and the GitHub Action are checked by the other pull request workflows.
+
 ## Requirements
 
 - Node.js ≥ 22.22.2
@@ -75,16 +87,14 @@ Note the bundle only reaches `@v4` consumers on the next release: merging to `ma
 1. Branch from `main` in your fork (e.g. `fix/issue-description`, `feat/new-format`).
 2. Make changes. Confirm `pnpm run lint`, `pnpm run test:only`, and `pnpm run test:nuts` pass.
 3. Add or update tests for any behavior change.
-4. Open a PR from your fork to `main`. Describe what changed and why; reference any issues.
+4. Open a PR from your fork to `main`. Describe what changed and why; reference any issues. CI publishes a [preview build](#trying-a-pull-request) of the plugin and runs the smoke test on it: the same checks a release runs after publishing to npm, installing the package into the Salesforce CLI and running the NUTs through it.
 5. Address review feedback. Maintainers merge on approval.
 
 ## Adding a new coverage format
 
-1. **Register the format** — add the identifier to `formatOptions` in `src/utils/constants.ts`.
+1. **Types** — in `src/utils/types.ts`, add the format name to the `CoverageFormat` union (the public API type), and add a `{Format}CoverageObject` type to the `AnyCoverageObject` union. `CoverageHandler.finalize()` returns `AnyCoverageObject`, so no further type edits are required.
 
-2. **Types** — in `src/utils/types.ts`, add a `{Format}CoverageObject` type and add it to the `AnyCoverageObject` union. `CoverageHandler.finalize()` returns `AnyCoverageObject`, so no further type edits are required.
-
-3. **Handler** — create a class in `src/handlers/` extending `BaseHandler`, with `processFile` and `finalize` methods. Sort items in `finalize` before returning. Self-register at the bottom of the handler file:
+2. **Handler** — create a class in `src/handlers/` extending `BaseHandler`, with `processFile` and `finalize` methods. Sort items in `finalize` before returning. Self-register at the bottom of the handler file:
 
    ```typescript
    HandlerRegistry.register({
@@ -96,14 +106,16 @@ Note the bundle only reaches `@v4` consumers on the next release: merging to `ma
    });
    ```
 
-   Add a side-effect import in `src/handlers/getHandler.ts` (e.g. `import './myformat.js';`) so registration runs when handlers are loaded.
+   Add a side-effect import in `src/handlers/getHandler.ts` (e.g. `import './myformat.js';`) so registration runs when handlers are loaded. `formatOptions` (the CLI's `--format` options) and `COVERAGE_FORMATS` are built from the registry, so the new format shows up in both.
 
-4. **Report generation** — standard XML formats flow through `src/transformers/reportGenerator.ts` with no changes needed. For plain-text/JSON/custom formats, add a branch to `generateReportContent` (see `generateLcov` for a minimal example). For large self-contained renderers, add a module to `src/transformers/generators/` and dispatch from `reportGenerator.ts` (see `generators/generateHtml.ts`).
+3. **Report generation** — XML formats flow through `src/transformers/reportGenerator.ts`; add an entry to `XML_HEADER_CONFIG` in `src/utils/constants.ts` (and `XmlReportFormat` in `src/utils/types.ts`) if the format needs its own XML declaration or doctype. For plain-text/JSON/custom formats, add an entry to `STRING_FORMAT_RENDERERS` in `reportGenerator.ts` (see `generateLcov` for a minimal example). For large self-contained renderers, add a module to `src/transformers/generators/` and dispatch from `reportGenerator.ts` (see `generators/generateHtml.ts`).
 
-5. **Baselines and tests**
+4. **Baselines and tests**
    - Run `pnpm run test:only` — it generates a report for the new format.
    - Add the generated file to `test/fixtures/baselines/` as `{format}_baseline.{ext}`.
    - In `test/utils/testConstants.ts`, add a constant for the baseline path.
    - In `test/utils/baselineCompare.ts`, add the constant to `baselineMap`.
    - If the format includes timestamps (e.g. Cobertura, Clover), update `test/utils/normalizeCoverageReport.ts` to strip them for stable comparison.
    - Re-run `pnpm run test:only` and confirm all tests pass.
+
+5. **Docs** — add the format to the format list in `action.yml`, and the [Coverage Report Formats](README.md#coverage-report-formats) table in `README.md`, then run `pnpm run readme` to regenerate the command reference.

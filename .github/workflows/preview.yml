@@ -1,0 +1,97 @@
+# Publishes a preview build of the Salesforce CLI plugin for each pull request commit to
+# pkg.pr.new, so a change can be installed and tried (for example against a real org, or in
+# another repository's CI) before it's released to npm:
+#
+#   sf plugins install https://pkg.pr.new/apex-code-coverage-transformer@<commit>
+#
+# The exact URL is posted as a comment on the pull request. Only the plugin is published:
+# apex-code-coverage-transformer-core is checked as a packed tarball by smoke-test-api.yml.
+#
+# Two settings live outside this file, and each changes who can publish under this package name:
+#   1. The pkg.pr.new GitHub App must be installed on this repository, or the publish step 404s.
+#   2. Fork pull requests publish too. Settings > Actions > "Fork pull request workflows" decides
+#      which forks need approval first; GitHub's default only asks for first-time contributors.
+name: Preview build
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Publish preview
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.publish.outputs.urls }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: pnpm
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      # No token: the pkg-pr-new CLI identifies this workflow run to its GitHub App.
+      # It packs with `npm pack`, which runs prepack (oclif manifest and readme), and writes the
+      # install URL to this step's `urls` output.
+      - name: Publish preview
+        id: publish
+        run: pnpm run preview:publish
+
+  # The checks the release job runs after publishing to npm, run on this preview build instead:
+  # install it into the Salesforce CLI on Linux, Windows, and macOS, and run the NUTs through it.
+  # Catches packaging problems (a file missing from the package, a broken manifest) before release.
+  smoke-test:
+    name: Smoke test
+    needs: preview
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-test.yml
+    with:
+      package: ${{ needs.preview.outputs.url }}
+
+  # A job of its own because it's the only one with a write scope, and it checks out and runs no
+  # code from the pull request. Fork pull requests get a read-only token, so they're skipped.
+  comment:
+    name: Comment install command
+    needs: preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment install command
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          message: |
+            Preview build of ${{ github.event.pull_request.head.sha }}:
+
+            ```sh
+            sf plugins install ${{ needs.preview.outputs.url }}
+            ```
+
+            The plugin isn't signed, so `sf plugins install` asks for confirmation (`echo y |` in CI).
+          comment-tag: preview-build
+          mode: recreate
