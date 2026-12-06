@@ -6,7 +6,7 @@ on:
       - main
     paths-ignore:
       - '**.md'
-      - 'defaults/**'
+      - 'docs/**'
       - 'test/fixtures/**'
       - 'messages/**'
   workflow_dispatch:

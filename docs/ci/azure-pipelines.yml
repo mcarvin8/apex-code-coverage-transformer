@@ -1,0 +1,52 @@
+# Example: run Apex tests in Azure Pipelines and publish their coverage to the run's
+# Code Coverage tab.
+#
+# Copy to azure-pipelines.yml in your Salesforce DX repository.
+#
+# Setup:
+#   1. Get an org's auth URL with `sf org display --target-org <alias> --verbose --json`
+#      (result.sfdxAuthUrl) and save it as the secret pipeline variable SFDX_AUTH_URL.
+#      Secret variables aren't visible to scripts unless mapped through `env`, as below.
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    displayName: Set up Node.js
+    inputs:
+      versionSpec: '24.x'
+
+  - script: npm install --global @salesforce/cli
+    displayName: Install Salesforce CLI
+
+  - script: echo y | sf plugins install apex-code-coverage-transformer
+    displayName: Install Apex Code Coverage Transformer
+
+  - script: echo "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
+    displayName: Authenticate to Salesforce
+    env:
+      SFDX_AUTH_URL: $(SFDX_AUTH_URL)
+
+  # --wait keeps the command running until the tests finish; without it, the run is
+  # asynchronous and no coverage file is written.
+  - script: >-
+      sf apex run test --test-level RunLocalTests --code-coverage --wait 60
+      --result-format human --output-dir coverage --target-org ci-org
+    displayName: Run Apex tests
+
+  # succeededOrFailed(): still report coverage when some tests fail.
+  - script: >-
+      sf acc-transformer transform --coverage-json coverage/test-result-codecoverage.json
+      --output-report coverage/apex-coverage-cobertura.xml --format cobertura
+    displayName: Transform coverage to Cobertura
+    condition: succeededOrFailed()
+
+  - task: PublishCodeCoverageResults@2
+    displayName: Publish coverage
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: coverage/apex-coverage-cobertura.xml
+      pathToSources: $(Build.SourcesDirectory)
