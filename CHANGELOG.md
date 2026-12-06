@@ -5,6 +5,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [5.1.0](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.0.1...v5.1.0) (2026-12-06)
+
+
+### Features
+
+* **api:** add renderCoverage for line coverage from other sources ([#453](https://github.com/mcarvin8/apex-code-coverage-transformer/issues/453)) ([4971eeb](https://github.com/mcarvin8/apex-code-coverage-transformer/commit/4971eeb8e605d138767d0b102a15f6c2102abcc3))
+* combine Apex and line coverage in one report ([#455](https://github.com/mcarvin8/apex-code-coverage-transformer/issues/455)) ([d75de67](https://github.com/mcarvin8/apex-code-coverage-transformer/commit/d75de673361fdc04685346a81ec405f412681355))
+
 ## [5.0.1](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.0.0...v5.0.1) (2026-11-16)
 
 
