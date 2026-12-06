@@ -6,6 +6,7 @@ Salesforce CLI plugin (`sf acc-transformer transform`) that converts Apex covera
 - Logic in `src/transformers` and `src/utils`, one handler per format in `src/handlers`, help text in `messages/*.md`.
 - Tooling: pnpm, Biome, Vitest, Stryker, knip, wireit, husky + commitlint, release-please. No ESLint, Prettier, Mocha, nyc, npm installs, or yarn.
 - Never add Claude/AI attribution (Co-Authored-By trailers, "Generated with Claude Code") to commits or PRs.
+- Commit as the maintainer, not as Claude. Before the first commit in a session, run `git config user.name "Matt Carvin"` and `git config user.email "90224411+mcarvin8@users.noreply.github.com"` in the repo, and check `git log -1 --format='%an <%ae>'` after committing.
 
 Skills in `.claude/skills`:
 
