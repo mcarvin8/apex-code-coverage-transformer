@@ -44,6 +44,15 @@ describe('GitHub Action entrypoint', () => {
     );
   });
 
+  it('passes the label input through', async () => {
+    stubInputs({ label: 'Apex and Flow' }, { 'coverage-json': ['coverage.json', 'flow-coverage.json'] });
+    transformMock.mockResolvedValue({ finalPaths: ['coverage.xml'], warnings: [], lineRate: 0.9, success: true });
+
+    await run();
+
+    expect(transformMock.mock.calls[0][4]).toEqual(expect.objectContaining({ label: 'Apex and Flow' }));
+  });
+
   it('sets outputs on success and does not fail the action', async () => {
     stubInputs(
       { 'output-report': 'coverage.xml', 'min-coverage': '', 'max-annotations': '50' },

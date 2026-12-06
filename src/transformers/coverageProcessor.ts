@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { getCoverageHandler } from '../handlers/getHandler.js';
 import { findFilePath } from '../utils/findFilePath.js';
 import { matchesGlob } from '../utils/globMatcher.js';
+import { ResolvedFile } from '../utils/lineCoverage.js';
 import { mapLimit } from '../utils/mapLimit.js';
 import {
   CoverageProcessingContext,
@@ -15,6 +16,14 @@ import {
   ProcessResult,
   TestCoverageData,
 } from '../utils/types.js';
+
+/** What {@link reportFiles} needs: no package directory lookup. */
+export type ReportContext = Pick<
+  CoverageProcessingContext,
+  'handlers' | 'repoRoot' | 'concurrencyLimit' | 'warnings'
+> & {
+  excludePatterns?: string[];
+};
 
 export function createHandlers(formats: string[]): Map<string, ReturnType<typeof getCoverageHandler>> {
   const handlers = new Map<string, ReturnType<typeof getCoverageHandler>>();
@@ -28,10 +37,7 @@ export function createHandlers(formats: string[]): Map<string, ReturnType<typeof
  * Read a file's source for the HTML report. Returns undefined, without reading, when no HTML
  * report is requested, and adds a warning when the file can't be read.
  */
-export async function loadSourceContent(
-  path: string,
-  context: Pick<CoverageProcessingContext, 'handlers' | 'repoRoot' | 'warnings'>,
-): Promise<string | undefined> {
+async function loadSourceContent(path: string, context: ReportContext): Promise<string | undefined> {
   if (!context.handlers.has('html')) {
     return undefined;
   }
@@ -51,63 +57,15 @@ export function countLines(lines: Record<string, number>): LineTotals {
   return { totalLines, coveredLines };
 }
 
-type ResolvedLines = { lines: Record<string, number>; sourceContent?: string };
-
-async function processEntries<T>(
-  items: T[],
-  context: CoverageProcessingContext,
-  getName: (item: T) => string,
-  resolveLines: (item: T, path: string) => Promise<ResolvedLines>,
-): Promise<ProcessResult> {
-  let processed = 0;
-  let totalLines = 0;
-  let coveredLines = 0;
-  const files: FileCoverageSummary[] = [];
-
-  await mapLimit(items, context.concurrencyLimit, async (item: T) => {
-    const formattedName = getName(item).replace(/no-map[\\/]+/, '');
-    const path = findFilePath(formattedName, context.filePathCache);
-
-    if (!path) {
-      context.warnings.push(`The file name ${formattedName} was not found in any package directory.`);
-      return;
-    }
-
-    if (context.excludePatterns.some((pattern) => matchesGlob(path, pattern, { matchBase: true }))) {
-      return;
-    }
-
-    const { lines, sourceContent } = await resolveLines(item, path);
-
-    const counts = countLines(lines);
-    totalLines += counts.totalLines;
-    coveredLines += counts.coveredLines;
-    files.push(summarizeFile(path, formattedName, lines, counts));
-
-    for (const handler of context.handlers.values()) {
-      handler.processFile(path, formattedName, lines, sourceContent);
-    }
-    processed++;
-  });
-
-  files.sort((a, b) => a.path.localeCompare(b.path));
-  return { processed, totalLines, coveredLines, files };
-}
-
-export function summarizeFile(
-  path: string,
-  name: string,
-  lines: Record<string, number>,
-  counts: LineTotals,
-): FileCoverageSummary {
+function summarizeFile(file: ResolvedFile, counts: LineTotals): FileCoverageSummary {
   // Line numbers are integer-like keys, which JavaScript always enumerates in ascending
   // numeric order, so no explicit sort is needed.
-  const uncoveredLines = Object.entries(lines)
+  const uncoveredLines = Object.entries(file.lines)
     .filter(([, hit]) => hit !== 1)
     .map(([line]) => Number(line));
   return {
-    path,
-    name,
+    path: file.path,
+    name: file.name,
     totalLines: counts.totalLines,
     coveredLines: counts.coveredLines,
     lineRate: counts.totalLines > 0 ? counts.coveredLines / counts.totalLines : 0,
@@ -115,32 +73,108 @@ export function summarizeFile(
   };
 }
 
+/**
+ * Merge files that share a path (a line covered in any of them is covered; the first name wins)
+ * and sort them by path. Lines of a file listed once are passed through unchanged.
+ */
+function mergeByPath(files: ResolvedFile[]): ResolvedFile[] {
+  const merged = new Map<string, ResolvedFile>();
+  for (const file of files) {
+    const existing = merged.get(file.path);
+    if (!existing) {
+      merged.set(file.path, file);
+      continue;
+    }
+    const lines = { ...existing.lines };
+    for (const [line, hit] of Object.entries(file.lines)) {
+      lines[line] = Math.max(lines[line] ?? 0, hit);
+    }
+    merged.set(file.path, { ...existing, lines });
+  }
+  return [...merged.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Pass files to every report handler, in path order, and total their coverage. Files matching an
+ * exclude pattern are skipped.
+ */
+export async function reportFiles(files: ResolvedFile[], context: ReportContext): Promise<ProcessResult> {
+  const included = mergeByPath(files).filter(
+    (file) => !context.excludePatterns?.some((pattern) => matchesGlob(file.path, pattern, { matchBase: true })),
+  );
+
+  const sources = new Map<string, string | undefined>();
+  await mapLimit(included, context.concurrencyLimit, async (file) => {
+    sources.set(file.path, await loadSourceContent(file.path, context));
+  });
+
+  const result: ProcessResult = { processed: included.length, totalLines: 0, coveredLines: 0, files: [] };
+  for (const file of included) {
+    const counts = countLines(file.lines);
+    result.totalLines += counts.totalLines;
+    result.coveredLines += counts.coveredLines;
+    result.files.push(summarizeFile(file, counts));
+    for (const handler of context.handlers.values()) {
+      handler.processFile(file.path, file.name, file.lines, sources.get(file.path));
+    }
+  }
+  return result;
+}
+
+/** Map Salesforce class and trigger names to files in the package directories. */
+function resolveApexFiles<T>(
+  items: T[],
+  context: Pick<CoverageProcessingContext, 'filePathCache' | 'warnings'>,
+  getName: (item: T) => string,
+  getLines: (item: T) => Record<string, number>,
+): ResolvedFile[] {
+  const files: ResolvedFile[] = [];
+  for (const item of items) {
+    const name = getName(item).replace(/no-map[\\/]+/, '');
+    const path = findFilePath(name, context.filePathCache);
+    if (!path) {
+      context.warnings.push(`The file name ${name} was not found in any package directory.`);
+      continue;
+    }
+    files.push({ path, name, lines: getLines(item) });
+  }
+  return files;
+}
+
+export function resolveDeployCoverage(
+  data: DeployCoverageData,
+  context: Pick<CoverageProcessingContext, 'filePathCache' | 'warnings'>,
+): ResolvedFile[] {
+  return resolveApexFiles(
+    Object.keys(data),
+    context,
+    (fileName) => fileName,
+    (fileName) => data[fileName].s,
+  );
+}
+
+export function resolveTestCoverage(
+  data: TestCoverageData[],
+  context: Pick<CoverageProcessingContext, 'filePathCache' | 'warnings'>,
+): ResolvedFile[] {
+  return resolveApexFiles(
+    data,
+    context,
+    (entry) => entry.name,
+    (entry) => entry.lines,
+  );
+}
+
 export function processDeployCoverage(
   data: DeployCoverageData,
   context: CoverageProcessingContext,
 ): Promise<ProcessResult> {
-  return processEntries(
-    Object.keys(data),
-    context,
-    (fileName) => fileName,
-    async (fileName, path) => ({
-      lines: data[fileName].s,
-      sourceContent: await loadSourceContent(path, context),
-    }),
-  );
+  return reportFiles(resolveDeployCoverage(data, context), context);
 }
 
 export function processTestCoverage(
   data: TestCoverageData[],
   context: CoverageProcessingContext,
 ): Promise<ProcessResult> {
-  return processEntries(
-    data,
-    context,
-    (entry) => entry.name,
-    async (entry, path) => ({
-      lines: entry.lines,
-      sourceContent: await loadSourceContent(path, context),
-    }),
-  );
+  return reportFiles(resolveTestCoverage(data, context), context);
 }

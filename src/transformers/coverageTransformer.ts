@@ -5,12 +5,12 @@ import { buildFilePathCache } from '../utils/buildFilePathCache.js';
 import { CoverageError } from '../utils/errors.js';
 import { getConcurrencyThreshold } from '../utils/getConcurrencyThreshold.js';
 import { getPackageDirectories } from '../utils/getPackageDirectories.js';
+import { isLineCoverageInput, normalizePath, ResolvedFile, resolveLineCoverageFiles } from '../utils/lineCoverage.js';
 import { tryReadJson } from '../utils/readJson.js';
 import { checkCoverageDataType } from '../utils/setCoverageDataType.js';
 import {
   CoverageFormat,
   CoverageInput,
-  CoverageProcessingContext,
   DeployCoverageData,
   TestCoverageData,
   TransformCoverageOptions,
@@ -18,7 +18,7 @@ import {
   TransformOptions,
 } from '../utils/types.js';
 import { mergeDeployCoverageData, mergeTestCoverageData } from './coverageDataMerger.js';
-import { createHandlers, processDeployCoverage, processTestCoverage } from './coverageProcessor.js';
+import { createHandlers, reportFiles, resolveDeployCoverage, resolveTestCoverage } from './coverageProcessor.js';
 import { DEFAULT_OUTPUT_REPORT, finishReports } from './reportOutput.js';
 
 async function loadInputs(inputs: Array<string | CoverageInput>, warnings: string[]): Promise<CoverageInput[]> {
@@ -41,6 +41,35 @@ export function validateFormats(formats: string[]): void {
       );
     }
   }
+}
+
+type ApexCoverageInput = DeployCoverageData | TestCoverageData[];
+
+/** Check that every Apex input is Salesforce CLI coverage of one type, and return that type. */
+function checkApexInputTypes(inputs: ApexCoverageInput[]): 'DeployCoverageData' | 'TestCoverageData' | undefined {
+  const types = inputs.map(checkCoverageDataType);
+
+  if (types.some((t) => t === 'Unknown')) {
+    throw new CoverageError(
+      'The provided JSON does not match a known coverage data format from the Salesforce deploy or test command.',
+      { code: 'UNKNOWN_INPUT_FORMAT' },
+    );
+  }
+
+  const uniqueTypes = [...new Set(types)];
+  if (uniqueTypes.length > 1) {
+    throw new CoverageError('All coverage JSON files must be the same type (deploy or test).', {
+      code: 'MIXED_INPUT_TYPES',
+    });
+  }
+
+  return uniqueTypes[0] as 'DeployCoverageData' | 'TestCoverageData' | undefined;
+}
+
+/** Drop line coverage files under a package directory the caller asked to skip. */
+function withoutIgnoredDirectories(files: ResolvedFile[], ignoredDirectories: string[]): ResolvedFile[] {
+  const prefixes = ignoredDirectories.map((dir) => `${normalizePath(dir).replace(/\/+$/, '')}/`);
+  return files.filter((file) => !prefixes.some((prefix) => file.path.startsWith(prefix)));
 }
 
 function emptyResult(warnings: string[]): TransformCoverageResult {
@@ -73,55 +102,43 @@ export async function transformCoverage(options: TransformCoverageOptions): Prom
   const parsedItems = await loadInputs(options.inputs, warnings);
   if (parsedItems.length === 0) return emptyResult(warnings);
 
-  const types = parsedItems.map(checkCoverageDataType);
+  const lineInputs = parsedItems.filter(isLineCoverageInput);
+  const apexInputs = parsedItems.filter((item) => !isLineCoverageInput(item)) as ApexCoverageInput[];
+  const apexType = checkApexInputTypes(apexInputs);
+  const lineFiles = lineInputs.flatMap((input) => resolveLineCoverageFiles(input.files));
 
-  if (types.some((t) => t === 'Unknown')) {
-    throw new CoverageError(
-      'The provided JSON does not match a known coverage data format from the Salesforce deploy or test command.',
-      { code: 'UNKNOWN_INPUT_FORMAT' },
-    );
-  }
-
-  const uniqueTypes = [...new Set(types)];
-  if (uniqueTypes.length > 1) {
-    throw new CoverageError('All coverage JSON files must be the same type (deploy or test).', {
-      code: 'MIXED_INPUT_TYPES',
-    });
-  }
-
-  const commandType = uniqueTypes[0];
-
-  const { repoRoot, packageDirectories } = await getPackageDirectories(
-    options.ignorePackageDirectories ?? [],
-    options.cwd,
-  );
+  const ignoredDirectories = options.ignorePackageDirectories ?? [];
+  const { repoRoot, packageDirectories } = await getPackageDirectories(ignoredDirectories, options.cwd);
   const handlers = createHandlers(formats);
-  const concurrencyLimit = getConcurrencyThreshold();
 
-  // Build file path cache upfront to avoid O(n*m) directory traversals
-  const { cache: filePathCache, warnings: cacheWarnings } = await buildFilePathCache(packageDirectories, repoRoot);
-  warnings.push(...cacheWarnings);
+  let apexFiles: ResolvedFile[] = [];
+  if (apexType) {
+    // Build file path cache upfront to avoid O(n*m) directory traversals
+    const { cache: filePathCache, warnings: cacheWarnings } = await buildFilePathCache(packageDirectories, repoRoot);
+    warnings.push(...cacheWarnings);
+    const lookup = { filePathCache, warnings };
+    apexFiles =
+      apexType === 'DeployCoverageData'
+        ? resolveDeployCoverage(mergeDeployCoverageData(apexInputs as DeployCoverageData[]), lookup)
+        : resolveTestCoverage(mergeTestCoverageData(apexInputs as TestCoverageData[][]), lookup);
+  }
 
-  const context: CoverageProcessingContext = {
+  const processResult = await reportFiles([...apexFiles, ...withoutIgnoredDirectories(lineFiles, ignoredDirectories)], {
     handlers,
-    packageDirs: packageDirectories,
     repoRoot,
-    concurrencyLimit,
+    concurrencyLimit: getConcurrencyThreshold(),
     warnings,
-    filePathCache,
-    excludePatterns: options.excludePatterns ?? [],
-  };
-
-  const processResult =
-    commandType === 'DeployCoverageData'
-      ? await processDeployCoverage(mergeDeployCoverageData(parsedItems as DeployCoverageData[]), context)
-      : await processTestCoverage(mergeTestCoverageData(parsedItems as TestCoverageData[][]), context);
+    excludePatterns: options.excludePatterns,
+  });
 
   if (processResult.processed === 0) {
     warnings.push('None of the files listed in the coverage JSON were processed. The coverage report will be empty.');
   }
 
-  const renderOptions = options.maxAnnotations !== undefined ? { maxAnnotations: options.maxAnnotations } : undefined;
+  const renderOptions = {
+    maxAnnotations: options.maxAnnotations,
+    label: options.label ?? (lineInputs.length > 0 ? '' : 'Apex'),
+  };
 
   return finishReports(processResult, {
     handlers,
@@ -153,6 +170,7 @@ export async function transformCoverageReport(
     minCoverage: options?.minCoverage,
     maxAnnotations: options?.maxAnnotations,
     excludePatterns: options?.excludePatterns,
+    label: options?.label,
   });
 
   // The wrapper always writes (write defaults to true), so every report has a path.

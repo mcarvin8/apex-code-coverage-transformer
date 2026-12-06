@@ -46,7 +46,15 @@ export type CoverageProcessingContext = {
   excludePatterns: string[];
 };
 
-export type CoverageInput = DeployCoverageData | TestCoverageData[];
+/**
+ * Line coverage from a source other than the Salesforce CLI, such as Flow element coverage,
+ * as parsed JSON: `{ "files": [{ "path": "...", "lines": { "12": 1, "30": 0 } }] }`.
+ */
+export type LineCoverageInput = {
+  files: LineCoverageFile[];
+};
+
+export type CoverageInput = DeployCoverageData | TestCoverageData[] | LineCoverageInput;
 
 export type LineTotals = { totalLines: number; coveredLines: number };
 /** Per-file coverage totals returned by the programmatic API. */
@@ -69,6 +77,7 @@ export type TransformOptions = {
   minCoverage?: number;
   maxAnnotations?: number;
   excludePatterns?: string[];
+  label?: string;
 };
 
 /** Output formats supported by the transformer. */
@@ -89,8 +98,10 @@ export type CoverageFormat =
 /** Options for {@link transformCoverage}. */
 export type TransformCoverageOptions = {
   /**
-   * Coverage inputs: paths to Salesforce CLI coverage JSON files and/or already-parsed JSON.
-   * All inputs must be the same type (deploy or test). Covered lines are unioned across inputs.
+   * Coverage inputs: paths to JSON files and/or already-parsed JSON. Each is Salesforce CLI Apex
+   * coverage (deploy or test) or line coverage from another source ({@link LineCoverageInput}).
+   * All Apex inputs must be the same type (deploy or test); line coverage inputs can be added to
+   * either. Covered lines are unioned across inputs.
    */
   inputs: Array<string | CoverageInput>;
   /** Output formats. Defaults to `['sonar']`. */
@@ -112,6 +123,12 @@ export type TransformCoverageOptions = {
   minCoverage?: number;
   /** Maximum annotations for the `github-actions` format. */
   maxAnnotations?: number;
+  /**
+   * What the coverage measures, used in the `markdown` heading and `github-actions` titles.
+   * Defaults to `Apex` when every input is Apex coverage, and to none ("Code Coverage Report")
+   * when any input is line coverage.
+   */
+  label?: string;
 };
 
 /** Line coverage for one file, for {@link renderCoverage}. */
@@ -150,7 +167,7 @@ export type RenderCoverageOptions = {
   maxAnnotations?: number;
   /**
    * What the coverage measures, used in the `markdown` heading and `github-actions` titles
-   * (e.g. `Flow` gives "Flow Code Coverage Report"). Defaults to `Apex`.
+   * (e.g. `Flow` gives "Flow Code Coverage Report"). Defaults to none ("Code Coverage Report").
    */
   label?: string;
 };

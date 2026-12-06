@@ -30,8 +30,9 @@ export function generateGitHubActions(
   label = 'Apex',
 ): string {
   const { summary, uncoveredLines } = coverageObj;
-  const summaryTitle = escapeProperty(`${label} Code Coverage`);
-  const lineTitle = escapeProperty(`Uncovered ${label} line`);
+  const prefix = label ? `${label} ` : '';
+  const summaryTitle = escapeProperty(`${prefix}Code Coverage`);
+  const lineTitle = escapeProperty(`Uncovered ${prefix}line`);
   const overall = formatPercent(summary.lineRate);
 
   const summaryLine = `::notice title=${summaryTitle}::Overall coverage ${escapeData(

@@ -8,8 +8,9 @@ branding:
 inputs:
   coverage-json:
     description: >-
-      Path to a code coverage JSON file created by the Salesforce CLI deploy or test command.
-      One path per line to merge multiple files (covered lines are unioned across inputs).
+      Path to a code coverage JSON file created by the Salesforce CLI deploy or test command, or a
+      line coverage JSON file from another source such as Flow coverage. One path per line to
+      merge multiple files into one report (covered lines are unioned across inputs).
     required: true
   output-report:
     description: 'Path to the code coverage file that will be created by this action.'
@@ -39,6 +40,12 @@ inputs:
     description: >-
       Glob pattern(s) for file paths to exclude from the coverage report, one per line. Matched
       against the relative path from the repo root (e.g. force-app/main/default/classes/MyClass.cls).
+    required: false
+  label:
+    description: >-
+      What the coverage measures, used in the markdown heading and github-actions annotation titles
+      (e.g. "Apex and Flow"). Defaults to "Apex" when every input is Apex coverage, and to none when
+      any input is line coverage.
     required: false
 
 outputs:

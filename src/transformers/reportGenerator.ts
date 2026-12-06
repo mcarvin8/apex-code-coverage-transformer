@@ -17,7 +17,10 @@ import { generateMarkdown } from './generators/generateMarkdown.js';
 
 export type ReportRenderOptions = {
   maxAnnotations?: number;
-  /** What the coverage measures, used in Markdown and GitHub Actions titles. Defaults to `Apex`. */
+  /**
+   * What the coverage measures, used in Markdown and GitHub Actions titles. Defaults to `Apex`;
+   * an empty string leaves it out ("Code Coverage Report").
+   */
   label?: string;
 };
 

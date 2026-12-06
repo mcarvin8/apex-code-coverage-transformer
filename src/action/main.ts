@@ -24,13 +24,14 @@ export async function run(): Promise<void> {
     const excludePatterns = multilineInput('exclude-pattern');
     const minCoverage = numberInput('min-coverage');
     const maxAnnotations = numberInput('max-annotations');
+    const label = core.getInput('label') || undefined;
 
     const result = await transformCoverageReport(
       coverageJson,
       outputReport,
       formats.length > 0 ? formats : ['sonar'],
       ignoreDirs,
-      { minCoverage, maxAnnotations, excludePatterns },
+      { minCoverage, maxAnnotations, excludePatterns, label },
     );
 
     core.setOutput('report-paths', result.finalPaths.join('\n'));
