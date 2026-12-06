@@ -66,7 +66,7 @@ For GitHub Actions, this is also available as a [native Action](https://github.c
     format: sonar
 ```
 
-It still needs the checkout to contain `sfdx-project.json` (same as the CLI's [Prerequisites](#prerequisites) above) - use `actions/checkout` first. See [GitHub Actions](#github-actions) under CI/CD Integration for the full input/output reference and more examples.
+It still needs the checkout to contain `sfdx-project.json` (same as the CLI's [Prerequisites](#prerequisites) above) - use `actions/checkout` first. See [GitHub Action inputs and outputs](#github-action-inputs-and-outputs) under CI/CD Integration for the full input/output reference and more examples.
 
 ## Quick Start
 
@@ -277,103 +277,36 @@ Use `-f` / `--format` to choose the output format. Multiple `-f` values produce 
 
 ## CI/CD Integration
 
-### Shared setup (GitHub Actions)
+[`docs/ci`](docs/ci) has complete workflows to copy into your repository. Each one authenticates to an org, runs Apex tests, transforms the coverage, and sends it on. The comments at the top of each file list the secrets it needs.
 
-All GitHub Actions examples below assume these steps run first for deployments (update `sf project deploy start` command to `sf apex run test` to invoke tests directly in an org):
+| File                                                                             | CI provider     | What it does                                                                                      |
+| -------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| [`github-actions-sonarqube.yml`](docs/ci/github-actions-sonarqube.yml)           | GitHub Actions  | `sonar` report, scanned by SonarQube Server or SonarQube Cloud                                    |
+| [`github-actions-codecov.yml`](docs/ci/github-actions-codecov.yml)               | GitHub Actions  | `cobertura` report, uploaded to Codecov                                                           |
+| [`github-actions-pr-comment.yml`](docs/ci/github-actions-pr-comment.yml)         | GitHub Actions  | `markdown` table as a sticky PR comment and job summary, `github-actions` annotations on the diff |
+| [`github-actions-parallel-merge.yml`](docs/ci/github-actions-parallel-merge.yml) | GitHub Actions  | Test suites in parallel jobs, coverage merged into one report                                     |
+| [`gitlab-ci.yml`](docs/ci/gitlab-ci.yml)                                         | GitLab CI       | `cobertura` report for merge request diffs, plus the job's coverage percentage                    |
+| [`azure-pipelines.yml`](docs/ci/azure-pipelines.yml)                             | Azure Pipelines | `cobertura` report published to the run's Code Coverage tab                                       |
 
-```yaml
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+The examples run `sf apex run test --code-coverage --wait 60 --output-dir coverage`, which writes `coverage/test-result-codecoverage.json`. To take coverage from a deployment instead, run `sf project deploy start --test-level RunLocalTests --coverage-formatters json --results-dir coverage` and point the transform at `coverage/coverage/coverage.json`.
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+### GitHub Action inputs and outputs
 
-      - name: Install Salesforce CLI
-        run: npm install -g @salesforce/cli@latest
-
-      - name: Install Apex Code Coverage Transformer plugin
-        run: echo y | sf plugins install apex-code-coverage-transformer
-
-      - name: Authenticate to Salesforce
-        run: sf org login sfdx-url --sfdx-url-file ${{ secrets.SFDX_AUTH_URL }} --alias ci-org
-
-      - name: Deploy with Apex Tests
-        run: sf project deploy start --test-level RunLocalTests --coverage-formatters json --results-dir "coverage"
-```
-
-### Codecov
+On GitHub Actions, the transform step runs as a native Action, so you don't need to install this plugin, or the Salesforce CLI if you only convert a coverage file:
 
 ```yaml
-- name: Transform Coverage to Cobertura
-  run: sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.xml" -f "cobertura"
-- name: Upload to Codecov
-  uses: codecov/codecov-action@v4
-  with:
-    files: ./coverage.xml
-    flags: apex
-    token: ${{ secrets.CODECOV_TOKEN }}
-```
-
-### SonarQube / SonarCloud
-
-```yaml
-- name: Transform Coverage to Sonar Format
-  run: sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.xml" -f "sonar"
-- name: SonarCloud Scan
-  uses: SonarSource/sonarcloud-github-action@master
-  env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-  with:
-    args: >
-      -Dsonar.projectKey=your-project-key
-      -Dsonar.organization=your-org
-      -Dsonar.sources=force-app
-      -Dsonar.tests=force-app
-      -Dsonar.test.inclusions=**/*Test.cls
-      -Dsonar.coverageReportPaths=coverage.xml
-```
-
-For a self-hosted scanner:
-
-```bash
-sonar-scanner \
-  -Dsonar.projectKey=your-project-key \
-  -Dsonar.sources=force-app \
-  -Dsonar.tests=force-app \
-  -Dsonar.test.inclusions=**/*Test.cls \
-  -Dsonar.coverageReportPaths=coverage.xml \
-  -Dsonar.host.url=https://sonarqube.example.com \
-  -Dsonar.login=$SONAR_TOKEN
-```
-
-### GitHub Actions
-
-#### Native Action (skip the sf CLI install)
-
-For GitHub Actions specifically, the transform step can run as a native Action instead of `sf acc-transformer transform` - no need to install `@salesforce/cli` or this plugin just to convert a coverage file:
-
-```yaml
-- name: Transform Coverage
+- name: Transform coverage
   uses: mcarvin8/apex-code-coverage-transformer@v5
   with:
     coverage-json: coverage/test-result-codecoverage.json
-    output-report: coverage.xml
+    output-report: coverage/apex-coverage-sonar.xml
     format: sonar
 ```
 
-Repeatable inputs (`coverage-json`, `format`, `ignore-package-directory`, `exclude-pattern`) accept one value per line. The action exposes `report-paths`, `coverage-percentage`, and `warnings` as step outputs:
+Repeatable inputs (`coverage-json`, `format`, `ignore-package-directory`, `exclude-pattern`) take one value per line. Several `coverage-json` files are merged: a line covered in any of them counts as covered. The Action sets `report-paths`, `coverage-percentage`, and `warnings` as step outputs:
 
 ```yaml
-- name: Transform Coverage
+- name: Transform coverage
   id: transform
   uses: mcarvin8/apex-code-coverage-transformer@v5
   with:
@@ -387,195 +320,14 @@ Repeatable inputs (`coverage-json`, `format`, `ignore-package-directory`, `exclu
   run: echo "Coverage was ${{ steps.transform.outputs.coverage-percentage }}%"
 ```
 
-`sf acc-transformer transform` remains available for every other CI provider (GitLab, Azure DevOps, Bitbucket) and for local/hook use - see [Automatic Transformation (Hook)](#automatic-transformation-hook) below.
+On other CI providers, and for local or hook use, run `sf acc-transformer transform` (see [Automatic Transformation (Hook)](#automatic-transformation-hook)).
 
-#### Markdown PR comments (built-in)
+### Notes
 
-Skip third-party summary actions by using the built-in `markdown` format:
-
-```yaml
-- name: Transform Coverage to Markdown
-  run: sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.md" -f "markdown"
-- name: Add coverage to job summary
-  run: cat coverage.md >> $GITHUB_STEP_SUMMARY
-- name: Add Coverage PR Comment
-  uses: marocchino/sticky-pull-request-comment@v2
-  if: github.event_name == 'pull_request'
-  with:
-    recreate: true
-    path: coverage.md
-```
-
-The Markdown report includes an overall summary block, a per-package-directory table, and a file-level table sorted with lowest coverage first so reviewers see the most actionable rows at the top.
-
-#### Inline annotations
-
-The `github-actions` format emits one [`::warning`](https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions) per uncovered Apex line, plus a `::notice` summary. When a step prints the file to stdout, the runner renders annotations inline on the PR diff and on the workflow run page.
-
-```yaml
-- name: Transform Coverage to GitHub Actions Annotations
-  run: sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.txt" -f "github-actions"
-- name: Emit coverage annotations
-  run: cat coverage.txt
-```
-
-Pairs with [`sf-cat`](https://www.github.com/mcarvin8/sf-cat) for code quality annotations on the same diff if you use Salesforce Code Analyzer.
-
-#### Merging coverage from parallel test suites
-
-If you split Apex tests across parallel jobs (e.g. by test class grouping or suite), upload each run's JSON as an artifact and merge them in a final step. Covered lines are unioned — a line covered in any suite counts as covered in the final report.
-
-```yaml
-jobs:
-  test-suite-a:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # ... shared setup steps (Node, SF CLI, auth) ...
-      - name: Run Suite A
-        run: sf apex run test --code-coverage --output-dir coverage-a --target-org ci-org
-      - name: Upload Suite A coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-a
-          path: coverage-a/test-result-codecoverage.json
-
-  test-suite-b:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # ... shared setup steps ...
-      - name: Run Suite B
-        run: sf apex run test --code-coverage --output-dir coverage-b --target-org ci-org
-      - name: Upload Suite B coverage
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-b
-          path: coverage-b/test-result-codecoverage.json
-
-  merge-coverage:
-    runs-on: ubuntu-latest
-    needs: [test-suite-a, test-suite-b]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: npm install -g @salesforce/cli@latest
-      - run: echo y | sf plugins install apex-code-coverage-transformer
-      - name: Download Suite A coverage
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-a
-          path: coverage-a
-      - name: Download Suite B coverage
-        uses: actions/download-artifact@v4
-        with:
-          name: coverage-b
-          path: coverage-b
-      - name: Merge and transform coverage
-        run: |
-          sf acc-transformer transform \
-            -j "coverage-a/test-result-codecoverage.json" \
-            -j "coverage-b/test-result-codecoverage.json" \
-            -r "coverage.xml" \
-            -f "sonar"
-      - name: SonarCloud Scan
-        uses: SonarSource/sonarcloud-github-action@master
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.projectKey=your-project-key
-            -Dsonar.organization=your-org
-            -Dsonar.sources=force-app
-            -Dsonar.coverageReportPaths=coverage.xml
-```
-
-Swap the final upload step for any tool from the [Codecov](#codecov) or [GitHub Actions](#github-actions) examples above — the merge command stays the same regardless of destination.
-
-### GitLab CI
-
-```yaml
-stages:
-  - test
-
-apex-tests:
-  stage: test
-  image: node:20
-  before_script:
-    - npm install -g @salesforce/cli
-    - echo y | sf plugins install apex-code-coverage-transformer
-    - echo $SFDX_AUTH_URL | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
-  script:
-    - sf apex run test --code-coverage --output-dir coverage --target-org ci-org
-    - sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.xml" -f "cobertura"
-    - |
-      COVERAGE_FILE="coverage.xml"
-      if [ -s "$COVERAGE_FILE" ]; then
-        LINE_RATE="$(grep -oE '<coverage[^>]*\bline-rate="[^"]+"' "$COVERAGE_FILE" | head -1 | sed -E 's/.*line-rate="([^"]+)".*/\1/')"
-        if [ -n "$LINE_RATE" ]; then
-          PCT="$(awk -v r="$LINE_RATE" 'BEGIN { printf("%.2f%%", r*100) }')"
-          echo "TOTAL coverage: $PCT"
-        fi
-      fi
-  coverage: '/TOTAL.+ ([0-9]{1,3}(?:\.[0-9]+)?%)/'
-  artifacts:
-    when: always
-    paths:
-      - coverage.xml
-    expire_in: 2 weeks
-    reports:
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-```
-
-### Azure DevOps
-
-```yaml
-trigger:
-  - main
-
-pool:
-  vmImage: ubuntu-latest
-
-steps:
-  - task: NodeTool@0
-    inputs:
-      versionSpec: "20.x"
-    displayName: Set up Node.js
-
-  - script: npm install -g @salesforce/cli@latest
-    displayName: Install Salesforce CLI
-
-  - script: echo y | sf plugins install apex-code-coverage-transformer
-    displayName: Install Apex Code Coverage Transformer
-
-  - script: echo $(SFDX_AUTH_URL) | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
-    displayName: Authenticate to Salesforce
-
-  - script: sf apex run test --code-coverage --output-dir coverage --target-org ci-org
-    displayName: Run Apex Tests
-
-  - script: sf acc-transformer transform -j "coverage/test-result-codecoverage.json" -r "coverage.xml" -f "cobertura"
-    displayName: Transform Coverage to Cobertura
-
-  - task: PublishCodeCoverageResults@2
-    inputs:
-      summaryFileLocation: coverage.xml
-      pathToSources: $(Build.SourcesDirectory)
-    displayName: Publish Coverage to Azure DevOps
-```
-
-Set `SFDX_AUTH_URL` as a secret pipeline variable. Coverage appears in the pipeline's **Code Coverage** tab.
+- **Failing tests:** run the transform and upload steps even when tests fail (`if: ${{ !cancelled() }}` on GitHub Actions, `condition: succeededOrFailed()` on Azure Pipelines), so the report still reaches the team.
+- **SonarQube:** index test classes as tests and exclude them from sources (`-Dsonar.exclusions=**/*Test.cls`, `-Dsonar.test.inclusions=**/*Test.cls`), so they don't count toward coverage. For a self-hosted `sonar-scanner`, pass the same `-D` properties with `-Dsonar.host.url` and the `SONAR_TOKEN` environment variable.
+- **Markdown report:** an overall summary, a table per package directory, and a file table sorted lowest coverage first, so reviewers see the most actionable rows at the top.
+- **Annotations:** the `github-actions` format writes one [`::warning`](https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions) per uncovered Apex line and a `::notice` summary. Print the file in a step and the runner shows them on the PR diff. Pairs with [`sf-cat`](https://www.github.com/mcarvin8/sf-cat) for Salesforce Code Analyzer annotations on the same diff.
 
 ## Automatic Transformation (Hook)
 

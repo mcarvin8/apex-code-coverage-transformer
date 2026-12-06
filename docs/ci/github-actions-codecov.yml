@@ -1,0 +1,62 @@
+# Example: run Apex tests and upload their coverage to Codecov.
+#
+# Copy to .github/workflows/apex-coverage-codecov.yml in your Salesforce DX repository.
+#
+# Setup:
+#   1. Get an org's auth URL with `sf org display --target-org <alias> --verbose --json`
+#      (result.sfdxAuthUrl) and save it as the repository secret SFDX_AUTH_URL.
+#   2. Save your Codecov upload token as the repository secret CODECOV_TOKEN.
+name: Apex coverage (Codecov)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  apex-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+
+      - name: Install Salesforce CLI
+        run: npm install --global @salesforce/cli
+
+      - name: Authenticate to Salesforce
+        env:
+          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+        run: echo "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
+
+      # --wait keeps the command running until the tests finish; without it, the run is
+      # asynchronous and no coverage file is written.
+      - name: Run Apex tests
+        run: >-
+          sf apex run test --test-level RunLocalTests --code-coverage --wait 60
+          --result-format human --output-dir coverage --target-org ci-org
+
+      # !cancelled(): still report coverage when some tests fail.
+      - name: Transform coverage
+        if: ${{ !cancelled() }}
+        uses: mcarvin8/apex-code-coverage-transformer@v5
+        with:
+          coverage-json: coverage/test-result-codecoverage.json
+          output-report: coverage/apex-coverage-cobertura.xml
+          format: cobertura
+
+      - name: Upload to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@v7
+        with:
+          files: coverage/apex-coverage-cobertura.xml
+          flags: apex
+          token: ${{ secrets.CODECOV_TOKEN }}

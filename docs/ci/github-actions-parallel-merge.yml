@@ -1,0 +1,106 @@
+# Example: run Apex test suites in parallel jobs, then merge their coverage into one report.
+# A line covered by any suite counts as covered in the merged report.
+#
+# Copy to .github/workflows/apex-coverage-parallel.yml in your Salesforce DX repository.
+#
+# Setup:
+#   1. Get an org's auth URL with `sf org display --target-org <alias> --verbose --json`
+#      (result.sfdxAuthUrl) and save it as the repository secret SFDX_AUTH_URL.
+#   2. List your Apex test suites (force-app/**/testSuites/*.testSuite-meta.xml) in the matrix
+#      below.
+#   3. The merge job uploads to SonarQube; save SONAR_TOKEN (and SONAR_HOST_URL as a variable for
+#      SonarQube Server), or swap that step for the upload step of another example in this folder.
+#
+# Every suite here runs against the same org. Tests that share data or lock the same records can
+# fail when run at the same time; give each suite its own scratch org or sandbox if they do.
+name: Apex coverage (parallel suites)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-suite:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # merge the coverage of the suites that did finish
+      matrix:
+        suite:
+          - SuiteA
+          - SuiteB
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+
+      - name: Install Salesforce CLI
+        run: npm install --global @salesforce/cli
+
+      - name: Authenticate to Salesforce
+        env:
+          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+        run: echo "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
+
+      # --wait keeps the command running until the tests finish; without it, the run is
+      # asynchronous and no coverage file is written.
+      - name: Run ${{ matrix.suite }}
+        run: >-
+          sf apex run test --suite-names ${{ matrix.suite }} --code-coverage --wait 60
+          --result-format human --output-dir coverage --target-org ci-org
+
+      - name: Upload ${{ matrix.suite }} coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ matrix.suite }}
+          path: coverage/test-result-codecoverage.json
+          if-no-files-found: error
+
+  merge-coverage:
+    runs-on: ubuntu-latest
+    needs: test-suite
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # SonarQube uses git history to assign new code and blame
+
+      # Each artifact lands in its own folder: coverage-SuiteA/test-result-codecoverage.json, ...
+      - name: Download suite coverage
+        uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+
+      - name: Merge and transform coverage
+        uses: mcarvin8/apex-code-coverage-transformer@v5
+        with:
+          coverage-json: |
+            coverage-SuiteA/test-result-codecoverage.json
+            coverage-SuiteB/test-result-codecoverage.json
+          output-report: coverage/apex-coverage-sonar.xml
+          format: sonar
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }} # leave unset for SonarQube Cloud
+        with:
+          args: >
+            -Dsonar.projectKey=your-project-key
+            -Dsonar.organization=your-organization
+            -Dsonar.sources=force-app
+            -Dsonar.exclusions=**/*Test.cls
+            -Dsonar.tests=force-app
+            -Dsonar.test.inclusions=**/*Test.cls
+            -Dsonar.coverageReportPaths=coverage/apex-coverage-sonar.xml

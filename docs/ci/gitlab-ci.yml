@@ -1,0 +1,48 @@
+# Example: run Apex tests in GitLab CI, show coverage in merge requests, and set the job's
+# coverage percentage.
+#
+# Copy into .gitlab-ci.yml in your Salesforce DX repository (merge it with an existing file).
+#
+# Setup:
+#   1. Get an org's auth URL with `sf org display --target-org <alias> --verbose --json`
+#      (result.sfdxAuthUrl) and save it as the masked CI/CD variable SFDX_AUTH_URL
+#      (Settings > CI/CD > Variables).
+#
+# The Cobertura report makes GitLab mark covered and uncovered lines in the merge request diff.
+# The `coverage` regex reads the "TOTAL coverage" line printed below into the job's coverage
+# percentage, which merge requests and coverage badges show.
+stages:
+  - test
+
+apex-coverage:
+  stage: test
+  image: node:24
+  before_script:
+    - npm install --global @salesforce/cli
+    - echo y | sf plugins install apex-code-coverage-transformer
+    - echo "$SFDX_AUTH_URL" | sf org login sfdx-url --sfdx-url-stdin --alias ci-org
+  script:
+    # Keep the test result, transform the coverage even when tests fail, then fail the job.
+    # --wait keeps the command running until the tests finish, so the coverage file is written.
+    - >-
+      sf apex run test --test-level RunLocalTests --code-coverage --wait 60
+      --result-format human --output-dir coverage --target-org ci-org || TEST_EXIT=$?
+    - >-
+      sf acc-transformer transform --coverage-json coverage/test-result-codecoverage.json
+      --output-report coverage/apex-coverage-cobertura.xml --format cobertura
+    - |
+      LINE_RATE="$(grep -oE '<coverage[^>]*\bline-rate="[^"]+"' coverage/apex-coverage-cobertura.xml | head -1 | sed -E 's/.*line-rate="([^"]+)".*/\1/')"
+      if [ -n "$LINE_RATE" ]; then
+        awk -v r="$LINE_RATE" 'BEGIN { printf("TOTAL coverage: %.2f%%\n", r * 100) }'
+      fi
+    - exit "${TEST_EXIT:-0}"
+  coverage: '/TOTAL coverage: (\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - coverage/apex-coverage-cobertura.xml
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/apex-coverage-cobertura.xml
