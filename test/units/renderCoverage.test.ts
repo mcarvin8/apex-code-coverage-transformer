@@ -84,7 +84,7 @@ describe('renderCoverage', () => {
     const { summary } = await renderCoverage({
       files: [
         { path: 'flows\\A.flow-meta.xml', lines: { 1: 0, 2: 1 } },
-        { path: './flows/A.flow-meta.xml', lines: { 1: 2, 3: 0 } },
+        { path: '././flows/A.flow-meta.xml', lines: { 1: 2, 2: 0, 3: 0, 4: 1 } },
       ],
       write: false,
     });
@@ -93,12 +93,22 @@ describe('renderCoverage', () => {
       {
         path: 'flows/A.flow-meta.xml',
         name: 'A',
-        totalLines: 3,
-        coveredLines: 2,
-        lineRate: 2 / 3,
+        totalLines: 4,
+        coveredLines: 3,
+        lineRate: 3 / 4,
         uncoveredLines: [3],
       },
     ]);
+  });
+
+  it('only strips ./ from the start of a path', async () => {
+    const { summary } = await renderCoverage({ files: [{ path: 'flows/./A.cls', lines: { 1: 1 } }], write: false });
+    expect(summary.files[0].path).toBe('flows/./A.cls');
+  });
+
+  it('defaults to the sonar format when formats is empty', async () => {
+    const { reports } = await renderCoverage({ files, formats: [], write: false });
+    expect(reports.map((r) => r.format)).toEqual(['sonar']);
   });
 
   it('keeps a file name that starts with a dot as the default name', async () => {
@@ -143,7 +153,7 @@ describe('renderCoverage', () => {
   });
 
   it('skips files matching an exclude pattern', async () => {
-    const { summary } = await renderCoverage({ files, excludePatterns: ['Account_*'], write: false });
+    const { summary } = await renderCoverage({ files, excludePatterns: ['no-match', 'Account_*'], write: false });
     expect(summary.files.map((f) => f.path)).toEqual([flowPath]);
   });
 
@@ -184,6 +194,17 @@ describe('renderCoverage', () => {
     ['a file is not an object', { files: [null] }, 'File 0 needs a non-empty path.'],
     ['a path is missing', { files: [{ lines: {} }] }, 'File 0 needs a non-empty path.'],
     ['a path is blank', { files: [{ path: ' ', lines: {} }] }, 'File 0 needs a non-empty path.'],
+    ['a file is a string', { files: ['a.cls'] }, 'File 0 needs a non-empty path.'],
+    [
+      'lines is a number',
+      { files: [{ path: 'a.cls', lines: 5 }] },
+      'Line coverage for a.cls must be an object of line numbers to hit counts.',
+    ],
+    [
+      'lines is missing',
+      { files: [{ path: 'a.cls' }] },
+      'Line coverage for a.cls must be an object of line numbers to hit counts.',
+    ],
     [
       'a name is not a string',
       { files: [{ path: 'a.cls', name: 1, lines: {} }] },

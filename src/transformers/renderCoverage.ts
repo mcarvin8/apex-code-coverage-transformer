@@ -48,10 +48,11 @@ function normalizeLines(lines: unknown, path: string): Record<string, number> {
     if (!LINE_NUMBER.test(line)) {
       throw invalid(`Line coverage for ${path} has an invalid line number: ${line}. Line numbers start at 1.`);
     }
-    if (typeof hits !== 'number' || !Number.isFinite(hits) || hits < 0) {
+    // Number.isFinite is false for anything that isn't a number.
+    if (!Number.isFinite(hits) || (hits as number) < 0) {
       throw invalid(`Line ${line} of ${path} has an invalid hit count: ${String(hits)}. Use 0 or more.`);
     }
-    normalized[line] = hits > 0 ? 1 : 0;
+    normalized[line] = (hits as number) > 0 ? 1 : 0;
   }
   return normalized;
 }
@@ -109,11 +110,11 @@ export async function renderCoverage(options: RenderCoverageOptions): Promise<Tr
 
   const handlers = createHandlers(formats);
   const context = { handlers, repoRoot: options.cwd ?? process.cwd(), warnings };
-  const excludePatterns = options.excludePatterns ?? [];
+  const excludePatterns = options.excludePatterns;
 
   const result: ProcessResult = { processed: 0, totalLines: 0, coveredLines: 0, files: [] };
   for (const file of files) {
-    if (excludePatterns.some((pattern) => matchesGlob(file.path, pattern, { matchBase: true }))) continue;
+    if (excludePatterns?.some((pattern) => matchesGlob(file.path, pattern, { matchBase: true }))) continue;
 
     // Files are processed one at a time, in path order, so reports are deterministic.
     const sourceContent = await loadSourceContent(file.path, context);
@@ -124,16 +125,15 @@ export async function renderCoverage(options: RenderCoverageOptions): Promise<Tr
     for (const handler of handlers.values()) {
       handler.processFile(file.path, file.name, file.lines, sourceContent);
     }
-    result.processed++;
   }
+  result.processed = result.files.length;
 
   if (result.processed === 0) {
     warnings.push('None of the given files were processed. The coverage report will be empty.');
   }
 
-  const renderOptions: ReportRenderOptions = {};
-  if (options.maxAnnotations !== undefined) renderOptions.maxAnnotations = options.maxAnnotations;
-  if (options.label !== undefined) renderOptions.label = options.label;
+  // Undefined values fall back to the generators' defaults.
+  const renderOptions: ReportRenderOptions = { maxAnnotations: options.maxAnnotations, label: options.label };
 
   return finishReports(result, {
     handlers,
