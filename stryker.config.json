@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "packageManager": "pnpm",
+  "plugins": ["./node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"],
   "testRunner": "vitest",
   "vitest": {
     "configFile": "vitest.config.ts",

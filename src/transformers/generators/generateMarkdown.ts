@@ -41,11 +41,11 @@ function buildFileTable(files: MarkdownCoverageObject['files']): string {
   return `## File coverage\n\nFiles are sorted with the lowest coverage first.\n\n${header}\n${rows}`;
 }
 
-export function generateMarkdown(coverageObj: MarkdownCoverageObject): string {
+export function generateMarkdown(coverageObj: MarkdownCoverageObject, label = 'Apex'): string {
   const { summary, packages, files } = coverageObj;
   const overall = formatPercent(summary.lineRate);
   const summaryBlock = [
-    '# Apex Code Coverage Report',
+    `# ${label} Code Coverage Report`,
     '',
     `**Overall coverage:** ${overall} (${summary.coveredLines} / ${summary.totalLines} lines across ${summary.fileCount} file${
       summary.fileCount === 1 ? '' : 's'

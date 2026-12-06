@@ -114,6 +114,47 @@ export type TransformCoverageOptions = {
   maxAnnotations?: number;
 };
 
+/** Line coverage for one file, for {@link renderCoverage}. */
+export type LineCoverageFile = {
+  /** File path relative to `cwd`. Backslashes are converted to forward slashes. */
+  path: string;
+  /** Display name used by formats that name classes (Cobertura, Clover, OpenCover, HTML). Defaults to the file name without its extension. */
+  name?: string;
+  /**
+   * Hit count per line number (1-based). A line with a count above 0 is covered; 0 is uncovered.
+   * Lines left out are not coverable. Counts are reported as covered (1) or uncovered (0).
+   */
+  lines: Record<number, number>;
+};
+
+/** Options for {@link renderCoverage}. */
+export type RenderCoverageOptions = {
+  /** Files and their line coverage. A path listed more than once has its covered lines unioned. */
+  files: LineCoverageFile[];
+  /** Output formats. Defaults to `['sonar']`. */
+  formats?: CoverageFormat[];
+  /**
+   * Base path for written reports. Defaults to `coverage.xml`. With multiple formats, the format
+   * name is appended (e.g. `coverage-sonar.xml`). Ignored when `write` is false.
+   */
+  outputReport?: string;
+  /** Write reports to disk. Defaults to true. When false, report contents are only returned. */
+  write?: boolean;
+  /** Directory file paths are relative to. The `html` format reads source files from here. Defaults to `process.cwd()`. */
+  cwd?: string;
+  /** Glob patterns matched against file paths to exclude. */
+  excludePatterns?: string[];
+  /** Minimum overall line coverage percentage (0-100). Sets `passed` to false when not met. */
+  minCoverage?: number;
+  /** Maximum annotations for the `github-actions` format. */
+  maxAnnotations?: number;
+  /**
+   * What the coverage measures, used in the `markdown` heading and `github-actions` titles
+   * (e.g. `Flow` gives "Flow Code Coverage Report"). Defaults to `Apex`.
+   */
+  label?: string;
+};
+
 export type GeneratedReport = {
   format: CoverageFormat;
   /** Path the report was written to. Undefined when `write` is false. */

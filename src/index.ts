@@ -10,6 +10,7 @@ import { formatOptions } from './utils/constants.js';
 import { CoverageFormat } from './utils/types.js';
 
 export { transformCoverage } from './transformers/coverageTransformer.js';
+export { renderCoverage } from './transformers/renderCoverage.js';
 export type { CoverageErrorCode } from './utils/errors.js';
 export { CoverageError } from './utils/errors.js';
 export type {
@@ -19,6 +20,8 @@ export type {
   DeployCoverageData,
   FileCoverageSummary,
   GeneratedReport,
+  LineCoverageFile,
+  RenderCoverageOptions,
   TestCoverageData,
   TransformCoverageOptions,
   TransformCoverageResult,

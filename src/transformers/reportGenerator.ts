@@ -17,6 +17,8 @@ import { generateMarkdown } from './generators/generateMarkdown.js';
 
 export type ReportRenderOptions = {
   maxAnnotations?: number;
+  /** What the coverage measures, used in Markdown and GitHub Actions titles. Defaults to `Apex`. */
+  label?: string;
 };
 
 function isXmlReportFormat(format: string): format is XmlReportFormat {
@@ -35,8 +37,9 @@ function isXmlReportFormat(format: string): format is XmlReportFormat {
 const STRING_FORMAT_RENDERERS: Record<string, (obj: AnyCoverageObject, opts?: ReportRenderOptions) => string> = {
   lcovonly: (obj) => generateLcov(obj as LcovCoverageObject),
   html: (obj) => generateHtml(obj as HtmlCoverageObject),
-  markdown: (obj) => generateMarkdown(obj as MarkdownCoverageObject),
-  'github-actions': (obj, opts) => generateGitHubActions(obj as GitHubActionsCoverageObject, opts?.maxAnnotations),
+  markdown: (obj, opts) => generateMarkdown(obj as MarkdownCoverageObject, opts?.label),
+  'github-actions': (obj, opts) =>
+    generateGitHubActions(obj as GitHubActionsCoverageObject, opts?.maxAnnotations, opts?.label),
   json: (obj) => JSON.stringify(obj, null, 2),
   'json-summary': (obj) => JSON.stringify(obj, null, 2),
   simplecov: (obj) => JSON.stringify(obj, null, 2),

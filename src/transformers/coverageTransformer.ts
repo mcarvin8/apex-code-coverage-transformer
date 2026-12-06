@@ -1,7 +1,5 @@
-/* eslint-disable no-await-in-loop */
 'use strict';
 
-import { writeFile } from 'node:fs/promises';
 import { HandlerRegistry } from '../handlers/HandlerRegistry.js';
 import { buildFilePathCache } from '../utils/buildFilePathCache.js';
 import { CoverageError } from '../utils/errors.js';
@@ -14,7 +12,6 @@ import {
   CoverageInput,
   CoverageProcessingContext,
   DeployCoverageData,
-  GeneratedReport,
   TestCoverageData,
   TransformCoverageOptions,
   TransformCoverageResult,
@@ -22,9 +19,7 @@ import {
 } from '../utils/types.js';
 import { mergeDeployCoverageData, mergeTestCoverageData } from './coverageDataMerger.js';
 import { createHandlers, processDeployCoverage, processTestCoverage } from './coverageProcessor.js';
-import { generateReportContent, getReportPath } from './reportGenerator.js';
-
-const DEFAULT_OUTPUT_REPORT = 'coverage.xml';
+import { DEFAULT_OUTPUT_REPORT, finishReports } from './reportOutput.js';
 
 async function loadInputs(inputs: Array<string | CoverageInput>, warnings: string[]): Promise<CoverageInput[]> {
   const loaded = await Promise.all(
@@ -37,7 +32,7 @@ async function loadInputs(inputs: Array<string | CoverageInput>, warnings: strin
   return loaded.filter((item): item is CoverageInput => item !== null);
 }
 
-function validateFormats(formats: string[]): void {
+export function validateFormats(formats: string[]): void {
   for (const format of formats) {
     if (!HandlerRegistry.has(format)) {
       throw new CoverageError(
@@ -126,33 +121,17 @@ export async function transformCoverage(options: TransformCoverageOptions): Prom
     warnings.push('None of the files listed in the coverage JSON were processed. The coverage report will be empty.');
   }
 
-  const lineRate = processResult.totalLines > 0 ? processResult.coveredLines / processResult.totalLines : 0;
-
   const renderOptions = options.maxAnnotations !== undefined ? { maxAnnotations: options.maxAnnotations } : undefined;
 
-  const reports: GeneratedReport[] = [];
-  for (const [format, handler] of handlers.entries()) {
-    const content = generateReportContent(handler.finalize(), format, renderOptions);
-    const report: GeneratedReport = { format: format as CoverageFormat, content };
-    if (write) {
-      report.path = getReportPath(outputReport, format, formats.length);
-      await writeFile(report.path, content);
-    }
-    reports.push(report);
-  }
-
-  return {
-    reports,
-    summary: {
-      lineRate,
-      coveredLines: processResult.coveredLines,
-      totalLines: processResult.totalLines,
-      fileCount: processResult.files.length,
-      files: processResult.files,
-    },
+  return finishReports(processResult, {
+    handlers,
+    formats,
+    outputReport,
+    write,
+    renderOptions,
+    minCoverage: options.minCoverage,
     warnings,
-    passed: options.minCoverage === undefined || lineRate * 100 >= options.minCoverage,
-  };
+  });
 }
 
 /**
