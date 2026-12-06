@@ -129,7 +129,7 @@ describe('renderCoverage', () => {
     expect(reports[1].content).toContain(`::warning file=${flowPath},line=30,title=Uncovered Flow line::`);
   });
 
-  it('keeps Apex titles by default and respects maxAnnotations', async () => {
+  it('leaves the label out by default and respects maxAnnotations', async () => {
     const { reports } = await renderCoverage({
       files,
       formats: ['markdown', 'github-actions'],
@@ -137,8 +137,9 @@ describe('renderCoverage', () => {
       write: false,
     });
 
-    expect(reports[0].content.startsWith('# Apex Code Coverage Report')).toBe(true);
-    expect(reports[1].content).toContain('title=Uncovered Apex line');
+    expect(reports[0].content.startsWith('# Code Coverage Report')).toBe(true);
+    expect(reports[1].content).toContain('::notice title=Code Coverage::Overall coverage');
+    expect(reports[1].content).toContain('title=Uncovered line::');
     expect(reports[1].content.match(/::warning/g)).toHaveLength(1);
     expect(reports[1].content).toContain('1 additional uncovered line not shown');
   });

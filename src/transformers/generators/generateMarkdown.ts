@@ -45,7 +45,7 @@ export function generateMarkdown(coverageObj: MarkdownCoverageObject, label = 'A
   const { summary, packages, files } = coverageObj;
   const overall = formatPercent(summary.lineRate);
   const summaryBlock = [
-    `# ${label} Code Coverage Report`,
+    `# ${label ? `${label} ` : ''}Code Coverage Report`,
     '',
     `**Overall coverage:** ${overall} (${summary.coveredLines} / ${summary.totalLines} lines across ${summary.fileCount} file${
       summary.fileCount === 1 ? '' : 's'

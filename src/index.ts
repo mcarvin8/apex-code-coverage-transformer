@@ -21,6 +21,7 @@ export type {
   FileCoverageSummary,
   GeneratedReport,
   LineCoverageFile,
+  LineCoverageInput,
   RenderCoverageOptions,
   TestCoverageData,
   TransformCoverageOptions,

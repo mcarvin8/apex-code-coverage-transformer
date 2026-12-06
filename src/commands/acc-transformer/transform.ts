@@ -19,6 +19,7 @@ export default class TransformerTransform extends SfCommand<TransformerTransform
   public static override readonly flags = {
     'coverage-json': Flags.file({
       summary: messages.getMessage('flags.coverage-json.summary'),
+      description: messages.getMessage('flags.coverage-json.description'),
       char: 'j',
       required: true,
       multiple: true,
@@ -60,6 +61,11 @@ export default class TransformerTransform extends SfCommand<TransformerTransform
       required: false,
       multiple: true,
     }),
+    label: Flags.string({
+      summary: messages.getMessage('flags.label.summary'),
+      description: messages.getMessage('flags.label.description'),
+      required: false,
+    }),
   };
 
   public async run(): Promise<TransformerTransformResult> {
@@ -77,6 +83,7 @@ export default class TransformerTransform extends SfCommand<TransformerTransform
           minCoverage: flags['min-coverage'],
           maxAnnotations: flags['max-annotations'],
           excludePatterns: flags['exclude-pattern'],
+          label: flags['label'],
         },
       );
     } catch (error) {

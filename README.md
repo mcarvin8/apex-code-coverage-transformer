@@ -19,7 +19,7 @@ Transforms (and optionally merges) Apex code coverage JSON from Salesforce deplo
 > - With sfdx-hardis, the [hook](#automatic-transformation-hook) now runs through [sfdx-hardis events](#sfdx-hardis-events), which need sfdx-hardis 8.25.0 or later. With an older sfdx-hardis, upgrade it or run `sf acc-transformer transform` after the sfdx-hardis command.
 
 > [!NOTE]
-> This plugin handles **Apex** coverage only. For Flow test coverage, see [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage).
+> This plugin reads **Apex** coverage from the Salesforce CLI. To measure Flow test coverage, see [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). To put Flow (or any other line) coverage in the same report as Apex, see [Combining Apex and other coverage](#combining-apex-and-other-coverage).
 
 <details>
   <summary>Table of Contents</summary>
@@ -136,6 +136,35 @@ Works with [sfdx-hardis](https://github.com/hardisgroupcom/sfdx-hardis) 8.25.0 o
 - `sf hardis project deploy smart|start|validate|quick`
 - `sf hardis org test apex`
 
+### Combining Apex and other coverage
+
+Salesforce reports Flow coverage separately from Apex coverage. To get one report, with one Markdown PR comment, one set of annotations, and one `--min-coverage` check, pass line coverage JSON with `-j` next to your Apex coverage JSON:
+
+```json
+{
+  "files": [
+    {
+      "path": "force-app/main/default/flows/Close_Cases.flow-meta.xml",
+      "lines": { "12": 1, "18": 1, "30": 0 }
+    }
+  ]
+}
+```
+
+```bash
+sf acc-transformer transform \
+  -j "coverage/test-result-codecoverage.json" \
+  -j "coverage/flow-coverage.json" \
+  -r "coverage.md" -f "markdown" \
+  --label "Apex and Flow"
+```
+
+- **`path`** is relative to the project root (the folder with `sfdx-project.json`). Each file also takes an optional `name`, which defaults to the file name up to its first dot.
+- **`lines`** maps line numbers to hit counts. A count above 0 is covered, 0 is uncovered, and lines left out aren't coverable.
+- **Combining inputs:** a line coverage file can be added to deploy or test Apex coverage, or used on its own. Apex inputs must still all come from the same command. A file listed in more than one input has its covered lines unioned.
+- **Filtering:** `--exclude-pattern` applies to these files too, and `--ignore-package-directory` drops files whose path is under that directory.
+- **Label:** with line coverage in the inputs, the Markdown heading is "Code Coverage Report" and annotations say "Uncovered line". Set `--label` (the `label` input in the GitHub Action) to name it, for example "Apex and Flow".
+
 ## Command Reference
 
 <!-- biome-ignore format: oclif readme writes this list with `*` bullets -->
@@ -150,7 +179,7 @@ Transform Salesforce Apex code coverage JSONs created during deployments and tes
 USAGE
   $ sf acc-transformer transform -j <value>... -r <value> [--json] [--flags-dir <value>] [-f
     clover|cobertura|github-actions|html|jacoco|json|json-summary|lcovonly|markdown|opencover|simplecov|sonar...] [-i
-    <value>...] [--min-coverage <value>] [--max-annotations <value>] [-e <value>...]
+    <value>...] [--min-coverage <value>] [--max-annotations <value>] [-e <value>...] [--label <value>]
 
 FLAGS
   -e, --exclude-pattern=<value>...           Glob pattern for file paths to exclude from the coverage report. Matched
@@ -162,13 +191,13 @@ FLAGS
                                              vonly|markdown|opencover|simplecov|sonar>
   -i, --ignore-package-directory=<value>...  Ignore a package directory when looking for matching files in the coverage
                                              report.
-  -j, --coverage-json=<value>...             (required) Path to a code coverage JSON file created by the Salesforce CLI
-                                             deploy or test command. Repeat the flag to merge multiple files. When the
-                                             same Apex file appears in multiple inputs, covered lines are unioned across
-                                             all inputs — if a line is covered in any input it is counted as covered in
-                                             the final report, even if it is uncovered in others.
+  -j, --coverage-json=<value>...             (required) Path to a code coverage JSON file from the Salesforce CLI deploy
+                                             or test command, or a line coverage JSON file such as Flow coverage. Repeat
+                                             the flag to merge multiple files.
   -r, --output-report=<value>                (required) [default: coverage.xml] Path to the code coverage file that will
                                              be created by this plugin.
+      --label=<value>                        Name of the coverage in the markdown heading and github-actions annotation
+                                             titles.
       --max-annotations=<value>              [default: 50] Maximum number of GitHub Actions ::warning annotations to
                                              emit when using --format github-actions. Defaults to 50. Annotations beyond
                                              this limit are summarised in a ::notice line.
@@ -203,6 +232,25 @@ EXAMPLES
   `sf acc-transformer transform -j "coverage.json" -i "force-app"`
 
   `sf acc-transformer transform -j "coverage1.json" -j "coverage2.json" -r "coverage.xml" -f "sonar"`
+
+  `sf acc-transformer transform -j "coverage.json" -j "flow-coverage.json" -r "coverage.md" -f "markdown" --label "Apex and Flow"`
+
+FLAG DESCRIPTIONS
+  -j, --coverage-json=<value>...
+
+    Path to a code coverage JSON file from the Salesforce CLI deploy or test command, or a line coverage JSON file such
+    as Flow coverage. Repeat the flag to merge multiple files.
+
+    When the same file appears in multiple inputs, covered lines are unioned across all inputs — if a line is covered in
+    any input it is counted as covered in the final report, even if it is uncovered in others. Apex coverage files must
+    all come from the same command (deploy or test). A line coverage file can be added to either, or used on its own. It
+    lists each file's path, relative to the project root, and a hit count per line (0 is uncovered): `{ "files": [{
+    "path": "force-app/main/default/flows/Close_Cases.flow-meta.xml", "lines": { "12": 1, "30": 0 } }] }`.
+
+  --label=<value>  Name of the coverage in the markdown heading and github-actions annotation titles.
+
+    For example, "Apex and Flow" gives "Apex and Flow Code Coverage Report". Defaults to "Apex" when every input is Apex
+    coverage, and to none ("Code Coverage Report") when any input is line coverage.
 ```
 
 _See code: [src/commands/acc-transformer/transform.ts](https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/src/commands/acc-transformer/transform.ts)_
@@ -608,17 +656,18 @@ for (const file of summary.files) {
 const markdown = reports.find((r) => r.format === 'markdown')?.content;
 ```
 
-| Option                     | Default         | Description                                                                                 |
-| -------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
-| `inputs`                   | (required)      | Coverage JSON file paths and/or parsed objects. All must be the same type (deploy or test). |
-| `formats`                  | `['sonar']`     | Output formats. `COVERAGE_FORMATS` lists every supported value.                             |
-| `outputReport`             | `coverage.xml`  | Base path for written reports. Multiple formats add a suffix (e.g. `coverage-sonar.xml`).   |
-| `write`                    | `true`          | When `false`, nothing is written and each report's `path` is `undefined`.                   |
-| `cwd`                      | `process.cwd()` | Directory to search upward from for `sfdx-project.json`.                                    |
-| `ignorePackageDirectories` | `[]`            | Package directories to skip.                                                                |
-| `excludePatterns`          | `[]`            | Glob patterns for repo-relative file paths to exclude.                                      |
-| `minCoverage`              | none            | Sets `passed: false` when overall coverage is below this percentage. Nothing is thrown.     |
-| `maxAnnotations`           | `50`            | Annotation limit for the `github-actions` format.                                           |
+| Option                     | Default         | Description                                                                                                                                                                                                 |
+| -------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inputs`                   | (required)      | Coverage JSON file paths and/or parsed objects: Apex coverage (all deploy or all test) and line coverage (`{ files: [...] }`, see [Combining Apex and other coverage](#combining-apex-and-other-coverage)). |
+| `formats`                  | `['sonar']`     | Output formats. `COVERAGE_FORMATS` lists every supported value.                                                                                                                                             |
+| `outputReport`             | `coverage.xml`  | Base path for written reports. Multiple formats add a suffix (e.g. `coverage-sonar.xml`).                                                                                                                   |
+| `write`                    | `true`          | When `false`, nothing is written and each report's `path` is `undefined`.                                                                                                                                   |
+| `cwd`                      | `process.cwd()` | Directory to search upward from for `sfdx-project.json`.                                                                                                                                                    |
+| `ignorePackageDirectories` | `[]`            | Package directories to skip.                                                                                                                                                                                |
+| `excludePatterns`          | `[]`            | Glob patterns for repo-relative file paths to exclude.                                                                                                                                                      |
+| `minCoverage`              | none            | Sets `passed: false` when overall coverage is below this percentage. Nothing is thrown.                                                                                                                     |
+| `maxAnnotations`           | `50`            | Annotation limit for the `github-actions` format.                                                                                                                                                           |
+| `label`                    | see description | Name in the `markdown` heading and `github-actions` titles. `Apex` when every input is Apex coverage, otherwise none.                                                                                       |
 
 Known failures throw a `CoverageError` with a `code`: `UNKNOWN_INPUT_FORMAT`, `MIXED_INPUT_TYPES`, `UNSUPPORTED_FORMAT`, `NO_SFDX_PROJECT`, or `INVALID_LINE_COVERAGE`. Unreadable input files are skipped with a warning.
 
@@ -626,7 +675,7 @@ Everything exported from the package root follows semver. Deep imports are not s
 
 ### Line coverage from other sources
 
-`renderCoverage` writes any per-file line coverage in every supported format, for coverage that doesn't come from the Salesforce CLI, such as Flow element coverage from [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). It needs no `sfdx-project.json`, and paths are written as given.
+`renderCoverage` writes any per-file line coverage in every supported format, for coverage that doesn't come from the Salesforce CLI, such as Flow element coverage from [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). It needs no `sfdx-project.json`, and paths are written as given. To combine it with Apex coverage in one report, pass `{ files: [...] }` to `transformCoverage` as one of its `inputs` instead.
 
 ```ts
 import { renderCoverage } from 'apex-code-coverage-transformer-core';
@@ -649,7 +698,7 @@ Each file takes a `path`, its `lines`, and an optional `name` (defaults to the f
 | Option  | Default         | Description                                                                             |
 | ------- | --------------- | --------------------------------------------------------------------------------------- |
 | `cwd`   | `process.cwd()` | Directory the paths are relative to. The `html` format reads source files from it.      |
-| `label` | `Apex`          | What the coverage measures, used in the `markdown` heading and `github-actions` titles. |
+| `label` | none            | What the coverage measures, used in the `markdown` heading and `github-actions` titles. |
 
 Invalid input, such as a missing path, a line number below 1, or a negative hit count, throws a `CoverageError` with the code `INVALID_LINE_COVERAGE`.
 
