@@ -7,7 +7,7 @@
 [![codecov](https://codecov.io/gh/mcarvin8/apex-code-coverage-transformer/graph/badge.svg?token=4IQ4NWTPQZ)](https://codecov.io/gh/mcarvin8/apex-code-coverage-transformer)
 [![Mutation testing badge](https://img.shields.io/endpoint?style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fmcarvin8%2Fapex-code-coverage-transformer%2Fmain)](https://dashboard.stryker-mutator.io/reports/github.com/mcarvin8/apex-code-coverage-transformer/main)
 
-Transforms (and optionally merges) Apex code coverage JSON from Salesforce deployments or test runs into formats used by SonarQube, Codecov, GitHub, GitLab, Azure DevOps, Bitbucket, and other tools, keeping coverage visible across pull requests, CI/CD pipelines, and code quality platforms. Available as a **Salesforce CLI plugin** for any provider, and as a **native GitHub Action** for GitHub Actions users who want to skip installing the CLI.
+Transforms (and optionally merges) Apex code coverage from Salesforce deployments, test runs, or an org into reports used by SonarQube, Codecov, GitHub, GitLab, Azure DevOps, Bitbucket, and other tools, keeping coverage visible across pull requests, CI/CD pipelines, and code quality platforms.
 
 > [!WARNING]
 > **v4 breaking change:** v3 and earlier automatically re-numbered deploy command coverage lines that Salesforce reported beyond the end of a file. Salesforce fixed this bug server-side in Winter '27 (API v68.0), regardless of the `--api-version` used on the deploy, so v4 removes the re-numbering and passes deploy coverage lines through exactly as reported. Test-command coverage is unaffected. See [Troubleshooting](#troubleshooting) for details.
@@ -19,7 +19,7 @@ Transforms (and optionally merges) Apex code coverage JSON from Salesforce deplo
 > - With sfdx-hardis, the [hook](#automatic-transformation-hook) now runs through [sfdx-hardis events](#sfdx-hardis-events), which need sfdx-hardis 8.25.0 or later. With an older sfdx-hardis, upgrade it or run `sf acc-transformer transform` after the sfdx-hardis command.
 
 > [!NOTE]
-> This plugin reads **Apex** coverage from the Salesforce CLI. To measure Flow test coverage, see [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). To put Flow (or any other line) coverage in the same report as Apex, see [Combining Apex and other coverage](#combining-apex-and-other-coverage).
+> This plugin reads **Apex** coverage from Salesforce CLI coverage JSON or straight from an org. To measure Flow test coverage, see [sf-flow-coverage](https://github.com/mcarvin8/sf-flow-coverage). To put Flow (or any other line) coverage in the same report as Apex, see [Combining Apex and other coverage](#combining-apex-and-other-coverage).
 
 <details>
   <summary>Table of Contents</summary>
@@ -86,6 +86,8 @@ It still needs the checkout to contain `sfdx-project.json` (same as the CLI's [P
    # Creates code coverage file here: coverage/coverage/coverage.json
    ```
 
+   Or skip this step and read coverage from an org you've run Apex tests in, with `--target-org` instead of `-j` (see [From an org](#generating-coverage)).
+
 2. **Transform to your target format**
 
    ```bash
@@ -106,7 +108,7 @@ It still needs the checkout to contain `sfdx-project.json` (same as the CLI's [P
 
 ## Usage
 
-This plugin is for Salesforce DX projects (`sfdx-project.json`). The Salesforce CLI coverage JSON uses Apex class names (e.g. `no-map/AccountTriggerHandler`) rather than file paths — this plugin maps those names to actual paths in your package directories and only includes files that exist there. Deploy and test coverage use different JSON structures; this plugin normalizes both. Apex from managed or unlocked packages (not in your repo) is excluded and reported with a [warning](#troubleshooting).
+This plugin is for Salesforce DX projects (`sfdx-project.json`). Salesforce reports coverage by Apex class name (e.g. `no-map/AccountTriggerHandler`) rather than file path — this plugin maps those names to actual paths in your package directories and only includes files that exist there. Deploy and test coverage use different JSON structures; this plugin normalizes both. Apex from managed or unlocked packages (not in your repo) is excluded and reported with a [warning](#troubleshooting).
 
 To run transformation automatically after deploy or test commands, use the [Hook](#automatic-transformation-hook).
 
@@ -186,7 +188,7 @@ sf acc-transformer transform \
 
 ## `sf acc-transformer transform`
 
-Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
+Transform Salesforce Apex code coverage from deployments, test runs, or an org into reports for SonarQube, SonarCloud, GitHub, GitLab, Azure, Bitbucket, and other tools.
 
 ```
 USAGE
@@ -225,12 +227,12 @@ GLOBAL FLAGS
   --json               Format output as json.
 
 DESCRIPTION
-  Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by
-  SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
+  Transform Salesforce Apex code coverage from deployments, test runs, or an org into reports for SonarQube, SonarCloud,
+  GitHub, GitLab, Azure, Bitbucket, and other tools.
 
-  Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by
-  SonarQube, GitHub, GitLab, Azure, Bitbucket, etc. With --target-org, read the org's aggregate Apex coverage instead of
-  coverage JSON.
+  Transform Salesforce Apex code coverage from deployments, test runs, or an org into reports for SonarQube, SonarCloud,
+  GitHub, GitLab, Azure, Bitbucket, and other tools. With --target-org, read the org's aggregate Apex coverage instead
+  of coverage JSON.
 
 EXAMPLES
   `sf acc-transformer transform -j "coverage.json" -r "coverage.xml" -f "sonar"`
