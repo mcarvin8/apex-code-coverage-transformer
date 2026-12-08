@@ -5,6 +5,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [5.1.1](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.1.0...v5.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* escape &, &lt;, and &gt; in XML reports ([#461](https://github.com/mcarvin8/apex-code-coverage-transformer/issues/461)) ([72847ce](https://github.com/mcarvin8/apex-code-coverage-transformer/commit/72847cea3a708ffa9a0d6af0c932250e0da7c7f1))
+
 ## [5.1.0](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.0.1...v5.1.0) (2026-12-06)
 
 
