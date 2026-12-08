@@ -10,7 +10,7 @@ name: Org NUTs
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 7 * * 1" # Mondays 07:00 UTC
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC, two hours after sf-flow-coverage's run on the same Dev Hub
   pull_request:
     branches:
       - main
