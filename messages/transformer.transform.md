@@ -1,10 +1,10 @@
 # summary
 
-Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
+Transform Salesforce Apex code coverage from deployments, test runs, or an org into reports for SonarQube, SonarCloud, GitHub, GitLab, Azure, Bitbucket, and other tools.
 
 # description
 
-Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by SonarQube, GitHub, GitLab, Azure, Bitbucket, etc. With --target-org, read the org's aggregate Apex coverage instead of coverage JSON.
+Transform Salesforce Apex code coverage from deployments, test runs, or an org into reports for SonarQube, SonarCloud, GitHub, GitLab, Azure, Bitbucket, and other tools. With --target-org, read the org's aggregate Apex coverage instead of coverage JSON.
 
 # examples
 
