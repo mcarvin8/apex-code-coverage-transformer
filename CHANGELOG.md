@@ -5,6 +5,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [5.2.0](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.1.1...v5.2.0) (2026-12-08)
+
+
+### Features
+
+* read aggregate Apex coverage from an org with --target-org ([#463](https://github.com/mcarvin8/apex-code-coverage-transformer/issues/463)) ([ec51680](https://github.com/mcarvin8/apex-code-coverage-transformer/commit/ec5168086241387795cf5d9e58efe5cc6143a6d1))
+
 ## [5.1.1](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.1.0...v5.1.1) (2026-12-08)
 
 
