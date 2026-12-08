@@ -1,6 +1,7 @@
 # -- CLEAN
 tmp/
 
+.sf/
 .sfdx/
 
 # never checkin npm config
