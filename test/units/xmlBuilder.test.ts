@@ -51,11 +51,18 @@ describe('XmlBuilder', () => {
     expect(xml).toBe('<root>x</root>\n');
   });
 
-  it('escapes double quotes and apostrophes in attribute values but not other characters', () => {
+  it('escapes the characters XML reserves in attribute values', () => {
     const builder = new XmlBuilder();
-    const xml = builder.build({ root: { '@val': `a "b" & <c> 'd'` } });
+    const xml = builder.build({ root: { '@val': `a "b" & <c> 'd' &amp;` } });
 
-    expect(xml).toBe(`<root val="a &quot;b&quot; & <c> &apos;d&apos;"/>\n`);
+    expect(xml).toBe(`<root val="a &quot;b&quot; &amp; &lt;c&gt; &apos;d&apos; &amp;amp;"/>\n`);
+  });
+
+  it('escapes ampersands and angle brackets in element text', () => {
+    const builder = new XmlBuilder();
+    const xml = builder.build({ source: 'R&D/<force-app>' });
+
+    expect(xml).toBe('<source>R&amp;D/&lt;force-app&gt;</source>\n');
   });
 
   it('produces unindented, unbroken output when format is false', () => {

@@ -8,6 +8,16 @@ export type XmlBuilderOptions = {
 
 type XmlNode = Record<string, unknown>;
 
+/** Escapes text for XML element content. `&` goes first so the entities added after it stay intact. */
+function escapeText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Escapes an attribute value, which this builder always wraps in double quotes. */
+function escapeAttribute(value: string): string {
+  return escapeText(value).replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
 const DEFAULT_OPTIONS: Required<XmlBuilderOptions> = {
   attributeNamePrefix: '@',
   format: true,
@@ -55,7 +65,7 @@ export class XmlBuilder {
       return `${indent}<${key}${attrStr}>${newline}${inner}${indent}</${key}>${newline}`;
     }
 
-    const text = String(value);
+    const text = escapeText(String(value));
     return text === '' ? `${indent}<${key}/>${newline}` : `${indent}<${key}>${text}</${key}>${newline}`;
   }
 
@@ -78,7 +88,6 @@ export class XmlBuilder {
   }
 
   private buildAttribute(name: string, value: unknown): string {
-    const escaped = String(value).replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-    return ` ${name}="${escaped}"`;
+    return ` ${name}="${escapeAttribute(String(value))}"`;
   }
 }
