@@ -1,0 +1,65 @@
+# NUTs that run `acc-transformer transform --target-org` against a scratch org with known Apex
+# coverage (test/org-nuts, fixture in test/fixtures/org-project). Each run creates a one-day
+# scratch org from the Dev Hub in the TESTKIT_AUTH_URL secret and deletes it afterwards.
+#
+# A Developer Edition Dev Hub allows only a few scratch orgs, so this is one job, not the OS
+# matrix, and it runs by hand, weekly (to catch Salesforce-side changes), and on pull requests
+# labeled `org-nuts`: add the label when a change touches how the command reads the org.
+name: Org NUTs
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC, two hours after sf-flow-coverage's run on the same Dev Hub
+  pull_request:
+    branches:
+      - main
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: org-nuts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  org-nuts:
+    name: Org NUTs
+    # On pull requests: only when labeled, not for Dependabot, and not for forks, which can't read
+    # the Dev Hub secret.
+    if: >-
+      github.event_name != 'pull_request' || (
+        contains(github.event.pull_request.labels.*.name, 'org-nuts')
+        && github.actor != 'dependabot[bot]'
+        && github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: pnpm
+
+      - name: Install Salesforce CLI
+        run: npm install --global @salesforce/cli
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Org NUTs
+        run: pnpm run test:nuts:org
+        env:
+          TESTKIT_AUTH_URL: ${{ secrets.TESTKIT_AUTH_URL }}
+          TESTKIT_SETUP_RETRIES: 2
+          SF_DISABLE_TELEMETRY: true

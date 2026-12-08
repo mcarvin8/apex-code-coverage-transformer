@@ -18,6 +18,7 @@ Uses pnpm (not npm or yarn), Biome (not ESLint/Prettier), and Vitest (not Mocha/
 | `pnpm run lint:engine`               | Checks dependencies' Node.js engines against `package.json`              |
 | `pnpm run format`                    | Biome format `src`, `test`, `README.md`, `CONTRIBUTING.md`               |
 | `pnpm run test:nuts`                 | NUTs through the CLI (`*.nut.ts`), compared to `test/fixtures/baselines` |
+| `pnpm run test:nuts:org`             | `test/org-nuts` against a new scratch org; needs `TESTKIT_AUTH_URL`      |
 | `pnpm run test:mutation:incremental` | Stryker on `src` files changed vs `origin/main` (see below)              |
 | `pnpm run readme`                    | Regenerate the README command reference                                  |
 
@@ -56,5 +57,6 @@ Run Vitest from a path with an upper-case drive letter (`C:\...`). From `c:\...`
 
 - `test/units/*.test.ts`: unit tests for handlers, transformers, utils, the API (`api.test.ts`), and the Action (`action.test.ts`).
 - `test/commands/acc-transformer/`: command tests (`transform.test.ts`) and NUTs (`transform.nut.ts`).
+- `test/org-nuts/`: NUTs for `--target-org`, which deploy `test/fixtures/org-project` to a scratch org.
 - `test/fixtures/inputs`: deploy and test coverage JSON. `test/fixtures/samples`: the Apex files they point to. `test/fixtures/baselines`: expected output per format.
 - `test/utils/`: baseline comparison, timestamp normalization, and setup/cleanup helpers.

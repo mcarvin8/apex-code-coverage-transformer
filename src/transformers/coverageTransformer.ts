@@ -156,7 +156,7 @@ export async function transformCoverage(options: TransformCoverageOptions): Prom
  * Library consumers should use {@link transformCoverage}.
  */
 export async function transformCoverageReport(
-  jsonFilePaths: string[],
+  jsonFilePaths: Array<string | CoverageInput>,
   outputReportPath: string,
   formats: string[],
   ignoreDirs: string[],

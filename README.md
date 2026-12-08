@@ -136,6 +136,19 @@ Works with [sfdx-hardis](https://github.com/hardisgroupcom/sfdx-hardis) 8.25.0 o
 - `sf hardis project deploy smart|start|validate|quick`
 - `sf hardis org test apex`
 
+**From an org** — no coverage JSON
+
+```bash
+sf acc-transformer transform --target-org "my-sandbox" -r "coverage.xml" -f "sonar"
+```
+
+`--target-org` reads the org's aggregate Apex coverage (`ApexCodeCoverageAggregate`) through the Tooling API and maps each class and trigger to its file in your package directories, as with coverage JSON. Use it after running Apex tests in a sandbox or scratch org, for example in a nightly job, or after running tests from Developer Console or VS Code.
+
+- Aggregate coverage combines every Apex test run in the org since its coverage was last cleared, so it can include runs other than your latest one.
+- Test runs during a deployment don't update it. For deploy or validate coverage, use the JSON the deploy command writes.
+- Pass the org with `--target-org` (or `-o`) each time: the plugin doesn't fall back to your default org, so `--coverage-json` keeps working when a default org is set. Use either `--target-org` or `--coverage-json`, not both.
+- The GitHub Action reads coverage JSON only.
+
 ### Combining Apex and other coverage
 
 Salesforce reports Flow coverage separately from Apex coverage. To get one report, with one Markdown PR comment, one set of annotations, and one `--min-coverage` check, pass line coverage JSON with `-j` next to your Apex coverage JSON:
@@ -177,9 +190,9 @@ Transform Salesforce Apex code coverage JSONs created during deployments and tes
 
 ```
 USAGE
-  $ sf acc-transformer transform -j <value>... -r <value> [--json] [--flags-dir <value>] [-f
-    clover|cobertura|github-actions|html|jacoco|json|json-summary|lcovonly|markdown|opencover|simplecov|sonar...] [-i
-    <value>...] [--min-coverage <value>] [--max-annotations <value>] [-e <value>...] [--label <value>]
+  $ sf acc-transformer transform -r <value> [--json] [--flags-dir <value>] [-j <value>...] [-o <value>] [--api-version <value>]
+    [-f clover|cobertura|github-actions|html|jacoco|json|json-summary|lcovonly|markdown|opencover|simplecov|sonar...]
+    [-i <value>...] [--min-coverage <value>] [--max-annotations <value>] [-e <value>...] [--label <value>]
 
 FLAGS
   -e, --exclude-pattern=<value>...           Glob pattern for file paths to exclude from the coverage report. Matched
@@ -191,11 +204,13 @@ FLAGS
                                              vonly|markdown|opencover|simplecov|sonar>
   -i, --ignore-package-directory=<value>...  Ignore a package directory when looking for matching files in the coverage
                                              report.
-  -j, --coverage-json=<value>...             (required) Path to a code coverage JSON file from the Salesforce CLI deploy
-                                             or test command, or a line coverage JSON file such as Flow coverage. Repeat
-                                             the flag to merge multiple files.
+  -j, --coverage-json=<value>...             Path to a code coverage JSON file from the Salesforce CLI deploy or test
+                                             command, or a line coverage JSON file such as Flow coverage. Repeat the
+                                             flag to merge multiple files.
+  -o, --target-org=<value>                   Org to read aggregate Apex coverage from, instead of coverage JSON.
   -r, --output-report=<value>                (required) [default: coverage.xml] Path to the code coverage file that will
                                              be created by this plugin.
+      --api-version=<value>                  Override the api version used for api requests made by this command
       --label=<value>                        Name of the coverage in the markdown heading and github-actions annotation
                                              titles.
       --max-annotations=<value>              [default: 50] Maximum number of GitHub Actions ::warning annotations to
@@ -214,7 +229,8 @@ DESCRIPTION
   SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
 
   Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by
-  SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
+  SonarQube, GitHub, GitLab, Azure, Bitbucket, etc. With --target-org, read the org's aggregate Apex coverage instead of
+  coverage JSON.
 
 EXAMPLES
   `sf acc-transformer transform -j "coverage.json" -r "coverage.xml" -f "sonar"`
@@ -235,6 +251,8 @@ EXAMPLES
 
   `sf acc-transformer transform -j "coverage.json" -j "flow-coverage.json" -r "coverage.md" -f "markdown" --label "Apex and Flow"`
 
+  `sf acc-transformer transform -o "my-sandbox" -r "coverage.xml" -f "sonar"`
+
 FLAG DESCRIPTIONS
   -j, --coverage-json=<value>...
 
@@ -246,6 +264,13 @@ FLAG DESCRIPTIONS
     all come from the same command (deploy or test). A line coverage file can be added to either, or used on its own. It
     lists each file's path, relative to the project root, and a hit count per line (0 is uncovered): `{ "files": [{
     "path": "force-app/main/default/flows/Close_Cases.flow-meta.xml", "lines": { "12": 1, "30": 0 } }] }`.
+
+  -o, --target-org=<value>  Org to read aggregate Apex coverage from, instead of coverage JSON.
+
+    Reads ApexCodeCoverageAggregate through the Tooling API: the combined coverage of every Apex test run in the org
+    since its coverage was last cleared. Test runs during a deployment do not update it, so for deployment coverage use
+    --coverage-json with the JSON the deploy command writes. Classes and triggers are matched to files in your package
+    directories by name, as with coverage JSON.
 
   --label=<value>  Name of the coverage in the markdown heading and github-actions annotation titles.
 

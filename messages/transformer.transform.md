@@ -4,7 +4,7 @@ Transform Salesforce Apex code coverage JSONs created during deployments and tes
 
 # description
 
-Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by SonarQube, GitHub, GitLab, Azure, Bitbucket, etc.
+Transform Salesforce Apex code coverage JSONs created during deployments and test runs into other formats accepted by SonarQube, GitHub, GitLab, Azure, Bitbucket, etc. With --target-org, read the org's aggregate Apex coverage instead of coverage JSON.
 
 # examples
 
@@ -17,6 +17,7 @@ Transform Salesforce Apex code coverage JSONs created during deployments and tes
 - `sf acc-transformer transform -j "coverage.json" -i "force-app"`
 - `sf acc-transformer transform -j "coverage1.json" -j "coverage2.json" -r "coverage.xml" -f "sonar"`
 - `sf acc-transformer transform -j "coverage.json" -j "flow-coverage.json" -r "coverage.md" -f "markdown" --label "Apex and Flow"`
+- `sf acc-transformer transform -o "my-sandbox" -r "coverage.xml" -f "sonar"`
 
 # flags.coverage-json.summary
 
@@ -25,6 +26,14 @@ Path to a code coverage JSON file from the Salesforce CLI deploy or test command
 # flags.coverage-json.description
 
 When the same file appears in multiple inputs, covered lines are unioned across all inputs — if a line is covered in any input it is counted as covered in the final report, even if it is uncovered in others. Apex coverage files must all come from the same command (deploy or test). A line coverage file can be added to either, or used on its own. It lists each file's path, relative to the project root, and a hit count per line (0 is uncovered): `{ "files": [{ "path": "force-app/main/default/flows/Close_Cases.flow-meta.xml", "lines": { "12": 1, "30": 0 } }] }`.
+
+# flags.target-org.summary
+
+Org to read aggregate Apex coverage from, instead of coverage JSON.
+
+# flags.target-org.description
+
+Reads ApexCodeCoverageAggregate through the Tooling API: the combined coverage of every Apex test run in the org since its coverage was last cleared. Test runs during a deployment do not update it, so for deployment coverage use --coverage-json with the JSON the deploy command writes. Classes and triggers are matched to files in your package directories by name, as with coverage JSON.
 
 # flags.output-report.summary
 

@@ -65,7 +65,15 @@ Uses [Vitest](https://vitest.dev/). Test files live in `test/` and run in ESM mo
   pnpm run test:nuts
   ```
 
-  Runs serially against `**/*.nut.ts` using `vitest.nut.config.ts`.
+  Runs serially against `**/*.nut.ts` using `vitest.nut.config.ts`, except `test/org-nuts`.
+
+- **Org NUTs:**
+
+  ```bash
+  pnpm run test:nuts:org
+  ```
+
+  Creates a one-day scratch org from `test/fixtures/org-project`, runs its Apex tests, and checks `--target-org` against it. Needs a Dev Hub's auth URL in `TESTKIT_AUTH_URL`: get it from `sf org auth show-sfdx-auth-url --target-org <dev hub> --json` (`result.sfdxAuthUrl`). In CI, `.github/workflows/org-nuts.yml` runs them by hand, weekly, and on pull requests labeled `org-nuts`.
 
 - **Full pipeline:** `pnpm test` — compile + unit tests + lint.
 

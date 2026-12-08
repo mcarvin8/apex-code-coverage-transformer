@@ -1,12 +1,13 @@
 'use strict';
 
-import { Messages } from '@salesforce/core';
+import { Messages, Org } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
+import { fetchOrgCoverage } from '../../org/orgCoverage.js';
 import { transformCoverageReport } from '../../transformers/coverageTransformer.js';
 import { DEFAULT_MAX_ANNOTATIONS } from '../../transformers/generators/generateGitHubActions.js';
 import { formatOptions } from '../../utils/constants.js';
 import { CoverageError } from '../../utils/errors.js';
-import { TransformerTransformResult } from '../../utils/types.js';
+import { CoverageInput, TransformerTransformResult } from '../../utils/types.js';
 
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
 const messages = Messages.loadMessages('apex-code-coverage-transformer', 'transformer.transform');
@@ -21,9 +22,19 @@ export default class TransformerTransform extends SfCommand<TransformerTransform
       summary: messages.getMessage('flags.coverage-json.summary'),
       description: messages.getMessage('flags.coverage-json.description'),
       char: 'j',
-      required: true,
       multiple: true,
+      exactlyOne: ['coverage-json', 'target-org'],
     }),
+    // Not Flags.optionalOrg: that fills in the config's default org, which would make every
+    // --coverage-json run conflict with --target-org for users who have a default org set.
+    'target-org': Flags.custom<Org>({
+      summary: messages.getMessage('flags.target-org.summary'),
+      description: messages.getMessage('flags.target-org.description'),
+      char: 'o',
+      exactlyOne: ['coverage-json', 'target-org'],
+      parse: async (input) => Org.create({ aliasOrUsername: input }),
+    })(),
+    'api-version': Flags.orgApiVersion(),
     'output-report': Flags.file({
       summary: messages.getMessage('flags.output-report.summary'),
       char: 'r',
@@ -72,10 +83,25 @@ export default class TransformerTransform extends SfCommand<TransformerTransform
     const { flags } = await this.parse(TransformerTransform);
     const warnings: string[] = [];
 
+    let inputs: Array<string | CoverageInput>;
+    if (flags['coverage-json']) {
+      inputs = flags['coverage-json'];
+    } else {
+      const org = flags['target-org'];
+      if (!org) throw new Error('Provide --coverage-json or --target-org.');
+      const coverage = await fetchOrgCoverage(org.getConnection(flags['api-version']));
+      this.log(
+        `Read aggregate coverage for ${coverage.length} Apex classes and triggers from ${org.getUsername() ?? 'the org'}.`,
+      );
+      if (coverage.length === 0)
+        warnings.push('The org has no aggregate Apex coverage. Run Apex tests in the org first.');
+      inputs = [coverage];
+    }
+
     let result: Awaited<ReturnType<typeof transformCoverageReport>>;
     try {
       result = await transformCoverageReport(
-        flags['coverage-json'],
+        inputs,
         flags['output-report'],
         flags['format'] ?? ['sonar'],
         flags['ignore-package-directory'] ?? [],
