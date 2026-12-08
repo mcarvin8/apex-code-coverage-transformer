@@ -181,6 +181,7 @@
         "!src/commands/**",
         "!src/hooks/**",
         "!src/action/**",
+        "!src/org/**",
         "tsconfig.json",
         "tsconfig.core.json",
         "packages/core/package.json",
