@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report formats · apex-code-coverage-transformer</title>
+<meta name="description" content="The 12 report formats apex-code-coverage-transformer writes from Salesforce Apex coverage: SonarQube, Cobertura, JaCoCo, LCOV, Clover, Istanbul JSON, SimpleCov, OpenCover, HTML, Markdown and GitHub Actions annotations.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="apex-code-coverage-transformer">
+<meta property="og:title" content="Apex code coverage report formats">
+<meta property="og:description" content="SonarQube, Cobertura, JaCoCo, LCOV, Clover, HTML, Markdown and more, from Salesforce Apex coverage.">
+<meta property="og:url" content="https://mcarvin8.github.io/apex-code-coverage-transformer/formats/">
+<meta property="og:image" content="https://mcarvin8.github.io/apex-code-coverage-transformer/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="apex-code-coverage-transformer: Apex coverage for SonarQube, Codecov, GitLab and more">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/apex-code-coverage-transformer/formats/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">apex-code-coverage-transformer</a><a href="../integrations/">Integrations</a><a href="./" aria-current="page">Formats</a><a href="../hooks/">Hooks</a><a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a></nav>
+<main>
+  <h1>Report formats</h1>
+  <p class="sub">Choose a format with <code>-f</code>. Pass <code>-f</code> more than once for several reports from one run; each file
+    gets its format in the name, such as <code>coverage-sonar.xml</code> and <code>coverage-cobertura.xml</code>.</p>
+
+  <div class="scroll"><table>
+    <tr><th>Format</th><th>What it is</th><th>Read by</th></tr>
+    <tr><td><code>sonar</code></td><td>SonarQube generic coverage XML</td><td>SonarQube Server, SonarQube Cloud</td></tr>
+    <tr><td><code>cobertura</code></td><td>Cobertura XML</td><td>Codecov, GitLab, Azure DevOps, Jenkins, GitHub</td></tr>
+    <tr><td><code>jacoco</code></td><td>JaCoCo XML</td><td>Codecov, Jenkins, Maven, Gradle</td></tr>
+    <tr><td><code>lcovonly</code></td><td>LCOV</td><td>Codecov, Coveralls, GitHub</td></tr>
+    <tr><td><code>clover</code></td><td>Clover XML</td><td>Bitbucket, Bamboo, Jenkins</td></tr>
+    <tr><td><code>json</code></td><td>Istanbul JSON</td><td>Istanbul/NYC, Codecov</td></tr>
+    <tr><td><code>json-summary</code></td><td>Istanbul JSON summary</td><td>Badges, PR comments</td></tr>
+    <tr><td><code>simplecov</code></td><td>SimpleCov JSON</td><td>Codecov, Ruby tools</td></tr>
+    <tr><td><code>opencover</code></td><td>OpenCover XML</td><td>Azure DevOps, Visual Studio, Codecov</td></tr>
+    <tr><td><code>html</code></td><td>Full-source HTML report</td><td>Browsers, CI artifacts</td></tr>
+    <tr><td><code>markdown</code></td><td>Markdown summary tables</td><td>PR and MR comments, CI job summaries</td></tr>
+    <tr><td><code>github-actions</code></td><td>GitHub Actions workflow commands</td><td>Annotations on the PR diff</td></tr>
+  </table></div>
+  <pre><code>sf acc-transformer transform -j coverage/test-result-codecoverage.json -r coverage.xml -f sonar -f cobertura -f html</code></pre>
+
+  <h2 id="html">HTML</h2>
+  <p>A self-contained page to keep as a CI artifact: overall coverage, a table per package directory, and each file's source with its
+    covered and uncovered lines. <a href="../examples/coverage.html">Open the example report</a>.</p>
+  <figure class="shot">
+    <a href="../examples/coverage.html"><img src="../assets/html-report.png" width="1240" height="1140"
+      alt="The HTML coverage report: 76.32% overall, a table per package directory, and each file's coverage"></a>
+    <figcaption>The plugin's HTML report for its test project.</figcaption>
+  </figure>
+
+  <h2 id="markdown">Markdown and annotations</h2>
+  <p><code>markdown</code> and <code>github-actions</code> put coverage in pull requests. See
+    <a href="../integrations/#pr-comments">how they render</a>.</p>
+
+  <h2 id="options">Options that apply to every format</h2>
+  <div class="scroll"><table>
+    <tr><th>Flag</th><th>Does</th></tr>
+    <tr><td><code>--min-coverage</code></td><td>Fails with an error when overall line coverage is below this percentage.</td></tr>
+    <tr><td><code>--exclude-pattern</code></td><td>Leaves out files matching a glob, such as <code>**/*Test*</code>, relative to the repository root.</td></tr>
+    <tr><td><code>--ignore-package-directory</code></td><td>Leaves out a package directory.</td></tr>
+    <tr><td><code>--label</code></td><td>Names the report in the Markdown heading and annotation titles, such as "Apex and Flow".</td></tr>
+  </table></div>
+  <p>Every flag is in the <a href="https://github.com/mcarvin8/apex-code-coverage-transformer#command-reference">command reference</a>.</p>
+
+  <h2 id="flow">Apex and Flow coverage in one report</h2>
+  <div class="prose">
+    <p>Salesforce reports Flow coverage separately from Apex. Pass line coverage JSON, such as Flow coverage from
+      <a href="https://mcarvin8.github.io/sf-flow-coverage/">sf-flow-coverage</a>, with <code>-j</code> next to the Apex coverage to
+      get one report, one PR comment and one <code>--min-coverage</code> check:</p>
+  </div>
+  <pre><code>{
+  "files": [
+    { "path": "force-app/main/default/flows/Close_Cases.flow-meta.xml", "lines": { "12": 1, "18": 1, "30": 0 } }
+  ]
+}</code></pre>
+  <pre><code>sf acc-transformer transform -j coverage/test-result-codecoverage.json -j coverage/flow-coverage.json \
+  -r coverage.md -f markdown --label "Apex and Flow"</code></pre>
+  <p class="muted">Line numbers map to hit counts: above 0 is covered, 0 is uncovered, and lines left out aren't coverable.</p>
+
+  <footer>
+    <p><a href="../">apex-code-coverage-transformer</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/apex-code-coverage-transformer">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>

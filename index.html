@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apex-code-coverage-transformer: Salesforce Apex coverage for SonarQube, Codecov, GitLab and more</title>
+<meta name="description" content="apex-code-coverage-transformer is a Salesforce CLI plugin and GitHub Action that turns Apex code coverage from deployments, test runs or an org into reports for SonarQube, Codecov, GitHub, GitLab, Azure DevOps, Bitbucket and Jenkins.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="apex-code-coverage-transformer">
+<meta property="og:title" content="apex-code-coverage-transformer: Apex coverage in the tools you already use">
+<meta property="og:description" content="Turn Salesforce Apex code coverage into reports for SonarQube, Codecov, GitHub, GitLab, Azure DevOps and more.">
+<meta property="og:url" content="https://mcarvin8.github.io/apex-code-coverage-transformer/">
+<meta property="og:image" content="https://mcarvin8.github.io/apex-code-coverage-transformer/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="apex-code-coverage-transformer: Apex coverage for SonarQube, Codecov, GitLab and more">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/apex-code-coverage-transformer/">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="./">apex-code-coverage-transformer</a><a href="integrations/">Integrations</a><a href="formats/">Formats</a><a href="hooks/">Hooks</a><a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a></nav>
+<main>
+  <section class="hero">
+    <h1>apex-code-coverage-transformer</h1>
+    <p class="tagline">Salesforce Apex code coverage in SonarQube, Codecov, GitHub, GitLab, Azure DevOps and the other tools your team
+      already uses.</p>
+    <div class="actions">
+      <a class="btn primary" href="#quick-start">Get started</a>
+      <a class="btn" href="integrations/">Integrations</a>
+      <a class="btn" href="examples/coverage.html">Example report</a>
+      <a class="btn" href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a>
+      <span class="version" id="version"></span>
+    </div>
+    <div class="tiles" id="stats">
+      <div class="tile"><a href="formats/">
+        <div class="label">Report formats</div>
+        <div class="value">12</div>
+        <div class="note">Sonar, Cobertura, JaCoCo, LCOV, HTML, Markdown&hellip;</div>
+      </a></div>
+      <div class="tile"><a href="https://www.npmjs.com/package/apex-code-coverage-transformer">
+        <div class="label">Latest release</div>
+        <div class="value" id="npm-version">&mdash;</div>
+        <div class="note">On npm</div>
+      </a></div>
+      <div class="tile"><a href="https://www.npmjs.com/package/apex-code-coverage-transformer">
+        <div class="label">Downloads</div>
+        <div class="value" id="npm-downloads">&mdash;</div>
+        <div class="note">Last 30 days</div>
+      </a></div>
+    </div>
+  </section>
+
+  <h2>The problem</h2>
+  <div class="prose">
+    <p>The Salesforce CLI writes Apex code coverage as its own JSON, keyed by Apex class name instead of file path, in one shape for
+      deployments and another for test runs. SonarQube, Codecov, GitLab and Azure DevOps can't read it, so Apex coverage stays out of
+      the pull request where reviewers would see it.</p>
+    <p>apex-code-coverage-transformer maps each class and trigger to its file in your package directories and writes the coverage in
+      the format your tool reads.</p>
+  </div>
+
+  <h2>Before and after</h2>
+  <div class="features two">
+    <div class="feature"><h3>From <code>sf apex run test --code-coverage</code></h3>
+<pre><code>[
+  {
+    "name": "AccountProfile",
+    "totalLines": 19,
+    "lines": { "17": 1, "18": 0, "20": 1, … },
+    "totalCovered": 15
+  },
+  …
+]</code></pre></div>
+    <div class="feature"><h3>For SonarQube (<code>-f sonar</code>)</h3>
+<pre><code>&lt;coverage version="1"&gt;
+  &lt;file path="force-app/main/default/classes/AccountProfile.cls"&gt;
+    &lt;lineToCover lineNumber="17" covered="true"/&gt;
+    &lt;lineToCover lineNumber="18" covered="false"/&gt;
+    &lt;lineToCover lineNumber="20" covered="true"/&gt;
+    …
+  &lt;/file&gt;
+&lt;/coverage&gt;</code></pre></div>
+  </div>
+
+  <h2>Why apex-code-coverage-transformer</h2>
+  <div class="features">
+    <div class="feature"><h3>Every major coverage tool</h3>
+      <p>SonarQube, Codecov, Coveralls, GitLab, Azure DevOps, Jenkins, Bitbucket and Bamboo, through 12 formats.
+        <a href="formats/">See the formats</a>.</p></div>
+    <div class="feature"><h3>Coverage in the pull request</h3>
+      <p>A Markdown table for a PR comment or job summary, and GitHub annotations on the uncovered lines of the diff.
+        <a href="integrations/#pr-comments">Set it up</a>.</p></div>
+    <div class="feature"><h3>Deployments, test runs or an org</h3>
+      <p>Reads deploy and test coverage JSON, merges several runs into one report, or reads an org's coverage directly with
+        <code>--target-org</code>.</p></div>
+    <div class="feature"><h3>No Salesforce CLI on GitHub</h3>
+      <p>A native GitHub Action transforms coverage with no <code>sf</code> or plugin install.
+        <a href="https://github.com/marketplace/actions/apex-code-coverage-transformer">On the Marketplace</a>.</p></div>
+    <div class="feature"><h3>Automatic with hooks</h3>
+      <p>Transforms after <code>sf project deploy</code> or <code>sf apex run test</code>, and posts PR comments from sfdx-hardis.
+        <a href="hooks/">Hooks</a>.</p></div>
+    <div class="feature"><h3>Flow coverage too</h3>
+      <p>Put <a href="https://mcarvin8.github.io/sf-flow-coverage/">sf-flow-coverage</a>'s Flow coverage in the same report, PR comment
+        and threshold check as Apex.</p></div>
+  </div>
+
+  <h2 id="quick-start">Quick start</h2>
+  <ol class="steps">
+    <li><strong>Install the plugin.</strong>
+      <pre><code>sf plugins install apex-code-coverage-transformer</code></pre></li>
+    <li><strong>Get Apex coverage as JSON</strong>, from a test run or a deployment:
+      <pre><code>sf apex run test --code-coverage --output-dir coverage
+# writes coverage/test-result-codecoverage.json
+
+sf project deploy start --coverage-formatters json --results-dir coverage
+# writes coverage/coverage/coverage.json</code></pre></li>
+    <li><strong>Transform it</strong> for your tool:
+      <pre><code>sf acc-transformer transform -j coverage/test-result-codecoverage.json -r coverage.xml -f sonar
+
+# several formats at once
+sf acc-transformer transform -j coverage/test-result-codecoverage.json -f sonar -f cobertura -f markdown
+
+# or read an org you've run Apex tests in, with no JSON
+sf acc-transformer transform --target-org my-sandbox -r coverage.xml -f sonar</code></pre></li>
+    <li><strong>Send it to your tool.</strong> See <a href="integrations/">integrations</a> for workflows to copy.</li>
+  </ol>
+  <p>Requires the <a href="https://developer.salesforce.com/tools/salesforcecli">Salesforce CLI</a>, Node.js 22.22.2 or later, and a
+    Salesforce DX project with <code>sfdx-project.json</code>. Apex from managed or unlocked packages that isn't in your repository
+    is left out with a warning.</p>
+
+  <h2>Other ways to run it</h2>
+  <div class="features">
+    <div class="feature"><h3>GitHub Action</h3>
+<pre><code>- uses: mcarvin8/apex-code-coverage-transformer@v5
+  with:
+    coverage-json: coverage/test-result-codecoverage.json
+    output-report: coverage.xml
+    format: sonar</code></pre></div>
+    <div class="feature"><h3>From Node.js</h3>
+      <p><code>apex-code-coverage-transformer-core</code> exports <code>transformCoverage</code> with no runtime dependencies, for
+        scripts, CI wrappers and other plugins. <a href="https://github.com/mcarvin8/apex-code-coverage-transformer#programmatic-usage">See
+        the API</a>.</p></div>
+  </div>
+
+  <p>Every flag is in the <a href="https://github.com/mcarvin8/apex-code-coverage-transformer#command-reference">command reference</a>,
+    and common warnings and errors are in
+    <a href="https://github.com/mcarvin8/apex-code-coverage-transformer#troubleshooting">troubleshooting</a>.</p>
+
+  <footer>
+    <p><a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/apex-code-coverage-transformer">npm</a> &middot;
+      <a href="https://github.com/marketplace/actions/apex-code-coverage-transformer">GitHub Marketplace</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/CHANGELOG.md">Changelog</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/issues">Issues</a> &middot; MIT license &middot;
+      by <a href="https://mcarvin8.github.io/">Matt Carvin</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+// Version and downloads come from npm when the page loads, so the page never goes stale.
+(async () => {
+  const get = async (url) => (await fetch(url)).json();
+  const fmt = (n) => (n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+  try {
+    const { version } = await get("https://registry.npmjs.org/apex-code-coverage-transformer/latest");
+    document.getElementById("npm-version").textContent = `v${version}`;
+    document.getElementById("version").textContent = `Latest release: v${version}`;
+  } catch (_) {}
+  try {
+    const { downloads } = await get("https://api.npmjs.org/downloads/point/last-month/apex-code-coverage-transformer");
+    if (downloads) document.getElementById("npm-downloads").textContent = fmt(downloads);
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrations · apex-code-coverage-transformer</title>
+<meta name="description" content="Send Salesforce Apex code coverage to SonarQube, Codecov, GitHub pull requests, GitLab merge requests, Azure DevOps, Jenkins and Bitbucket, with CI workflows to copy.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="apex-code-coverage-transformer">
+<meta property="og:title" content="Apex code coverage in SonarQube, Codecov, GitHub, GitLab and Azure DevOps">
+<meta property="og:description" content="CI workflows that run Apex tests, transform the coverage and send it to your tool.">
+<meta property="og:url" content="https://mcarvin8.github.io/apex-code-coverage-transformer/integrations/">
+<meta property="og:image" content="https://mcarvin8.github.io/apex-code-coverage-transformer/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="apex-code-coverage-transformer: Apex coverage for SonarQube, Codecov, GitLab and more">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/apex-code-coverage-transformer/integrations/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">apex-code-coverage-transformer</a><a href="./" aria-current="page">Integrations</a><a href="../formats/">Formats</a><a href="../hooks/">Hooks</a><a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a></nav>
+<main class="prose">
+  <h1>Integrations</h1>
+  <p class="sub">Each workflow in <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/tree/main/docs/ci">docs/ci</a>
+    signs in to an org, runs Apex tests, transforms the coverage and sends it on. Copy one into your Salesforce DX repository; the
+    comments at the top list the secrets it needs.</p>
+  <div class="toc">
+    <a href="#sonarqube">SonarQube</a><a href="#codecov">Codecov</a><a href="#pr-comments">GitHub pull requests</a>
+    <a href="#gitlab">GitLab</a><a href="#azure">Azure DevOps</a><a href="#parallel">Parallel test suites</a><a href="#other">Jenkins, Bitbucket and others</a>
+  </div>
+
+  <p>Every workflow signs in with an org's SFDX auth URL, saved as a secret:</p>
+  <pre><code>sf org display --target-org &lt;alias&gt; --verbose --json   # result.sfdxAuthUrl</code></pre>
+  <p class="callout">Run the transform and upload steps even when tests fail (<code>if: ${{ !cancelled() }}</code> on GitHub Actions,
+    <code>condition: succeededOrFailed()</code> on Azure Pipelines), so the report still reaches the team.</p>
+
+  <h2 id="sonarqube">SonarQube Server and SonarQube Cloud</h2>
+  <p>The <code>sonar</code> format is SonarQube's generic coverage XML. Index test classes as tests and leave them out of sources, so
+    they don't count toward coverage:</p>
+  <pre><code>- name: Transform coverage
+  uses: mcarvin8/apex-code-coverage-transformer@v5
+  with:
+    coverage-json: coverage/test-result-codecoverage.json
+    output-report: coverage/apex-coverage-sonar.xml
+    format: sonar
+
+- name: SonarQube scan
+  uses: SonarSource/sonarqube-scan-action@v6
+  env:
+    SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}   # leave unset for SonarQube Cloud
+  with:
+    args: >
+      -Dsonar.sources=force-app
+      -Dsonar.exclusions=**/*Test.cls
+      -Dsonar.tests=force-app
+      -Dsonar.test.inclusions=**/*Test.cls
+      -Dsonar.coverageReportPaths=coverage/apex-coverage-sonar.xml</code></pre>
+  <p>Full workflow: <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/github-actions-sonarqube.yml">github-actions-sonarqube.yml</a>.
+    It checks out full git history, which SonarQube uses to find new code. For a self-hosted <code>sonar-scanner</code>, pass the same
+    <code>-D</code> properties.</p>
+
+  <h2 id="codecov">Codecov</h2>
+  <pre><code>- name: Transform coverage
+  uses: mcarvin8/apex-code-coverage-transformer@v5
+  with:
+    coverage-json: coverage/test-result-codecoverage.json
+    output-report: coverage/apex-coverage-cobertura.xml
+    format: cobertura
+
+- name: Upload to Codecov
+  uses: codecov/codecov-action@v7
+  with:
+    files: coverage/apex-coverage-cobertura.xml
+    flags: apex
+    token: ${{ secrets.CODECOV_TOKEN }}</code></pre>
+  <p>Full workflow: <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/github-actions-codecov.yml">github-actions-codecov.yml</a>.</p>
+
+  <h2 id="pr-comments">GitHub pull requests: comment, summary and annotations</h2>
+  <p>Two formats put coverage in the pull request without a third-party service. <code>markdown</code> is a table for a sticky PR
+    comment and the job summary, with the least-covered files first. <code>github-actions</code> writes an annotation on every uncovered
+    line, which GitHub shows on the diff.</p>
+  <pre><code>- name: Transform coverage
+  id: transform
+  uses: mcarvin8/apex-code-coverage-transformer@v5
+  with:
+    coverage-json: coverage/test-result-codecoverage.json
+    output-report: coverage/apex-coverage
+    format: |
+      markdown
+      github-actions
+
+- run: cat coverage/apex-coverage-markdown.md &gt;&gt; "$GITHUB_STEP_SUMMARY"
+
+- uses: marocchino/sticky-pull-request-comment@v3
+  with:
+    header: apex-coverage
+    recreate: true
+    path: coverage/apex-coverage-markdown.md
+
+- run: cat coverage/apex-coverage-github-actions.txt   # prints the annotations</code></pre>
+
+  <h3>The Markdown report, as it renders</h3>
+  <div class="rendered">
+    <h4>Apex Code Coverage Report</h4>
+    <p><strong>Overall coverage:</strong> 76.32% (29 / 38 lines across 2 files)</p>
+    <h5>Package directory coverage</h5>
+    <div class="scroll"><table>
+      <tr><th>Directory</th><th class="num">Files</th><th class="num">Lines</th><th class="num">Covered</th><th class="num">Uncovered</th><th class="num">Coverage</th></tr>
+      <tr><td>force-app</td><td class="num">1</td><td class="num">19</td><td class="num">15</td><td class="num">4</td><td class="num">78.95%</td></tr>
+      <tr><td>packaged</td><td class="num">1</td><td class="num">19</td><td class="num">14</td><td class="num">5</td><td class="num">73.68%</td></tr>
+    </table></div>
+    <h5>File coverage</h5>
+    <p>Files are sorted with the lowest coverage first.</p>
+    <div class="scroll"><table>
+      <tr><th>File</th><th class="num">Lines</th><th class="num">Covered</th><th class="num">Uncovered</th><th class="num">Coverage</th></tr>
+      <tr><td>packaged/triggers/AccountTrigger.trigger</td><td class="num">19</td><td class="num">14</td><td class="num">5</td><td class="num">73.68%</td></tr>
+      <tr><td>force-app/main/default/classes/AccountProfile.cls</td><td class="num">19</td><td class="num">15</td><td class="num">4</td><td class="num">78.95%</td></tr>
+    </table></div>
+  </div>
+
+  <h3>The annotations</h3>
+  <pre><code>::notice title=Apex Code Coverage::Overall coverage 76.32%25 (29/38 lines, 9 uncovered across 2 files)
+::warning file=force-app/main/default/classes/AccountProfile.cls,line=18,title=Uncovered Apex line::Line 18 is not covered by any Apex test
+::warning file=force-app/main/default/classes/AccountProfile.cls,line=28,title=Uncovered Apex line::Line 28 is not covered by any Apex test
+…</code></pre>
+  <p>Both examples are the plugin's real output for its test project. <code>max-annotations</code> (default 50) caps the warnings.
+    Full workflow: <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/github-actions-pr-comment.yml">github-actions-pr-comment.yml</a>.
+    For Salesforce Code Analyzer findings on the same diff, see <a href="https://github.com/mcarvin8/sf-cat">sf-cat</a>.</p>
+
+  <h2 id="gitlab">GitLab merge requests</h2>
+  <p>A Cobertura report makes GitLab mark covered and uncovered lines in the merge request diff. Printing a total line lets the
+    job's <code>coverage</code> regex set the percentage that merge requests and badges show.</p>
+  <pre><code>apex-coverage:
+  image: node:24
+  script:
+    # … sign in and run Apex tests with --code-coverage …
+    - sf acc-transformer transform --coverage-json coverage/test-result-codecoverage.json
+      --output-report coverage/apex-coverage-cobertura.xml --format cobertura
+    # … print "TOTAL coverage: NN.NN%" from the report's line-rate …
+  coverage: '/TOTAL coverage: (\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/apex-coverage-cobertura.xml</code></pre>
+  <p>Full job, including the line-rate step: <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/gitlab-ci.yml">gitlab-ci.yml</a>.</p>
+
+  <h2 id="azure">Azure DevOps</h2>
+  <p>Publish a Cobertura report to the run's Code Coverage tab:</p>
+  <pre><code>- script: &gt;-
+    sf acc-transformer transform --coverage-json coverage/test-result-codecoverage.json
+    --output-report coverage/apex-coverage-cobertura.xml --format cobertura
+  displayName: Transform coverage to Cobertura
+  condition: succeededOrFailed()
+
+- task: PublishCodeCoverageResults@2
+  displayName: Publish coverage
+  condition: succeededOrFailed()
+  inputs:
+    summaryFileLocation: coverage/apex-coverage-cobertura.xml
+    pathToSources: $(Build.SourcesDirectory)</code></pre>
+  <p>Full pipeline: <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/azure-pipelines.yml">azure-pipelines.yml</a>.
+    Secret pipeline variables have to be mapped through <code>env</code> for scripts to see them, as the example does.</p>
+
+  <h2 id="parallel">Parallel test suites, merged</h2>
+  <p>Run Apex test suites in parallel jobs, then pass every job's coverage JSON to one transform. A line covered in any of them counts
+    as covered:</p>
+  <pre><code>sf acc-transformer transform -j suite-a/test-result-codecoverage.json -j suite-b/test-result-codecoverage.json -r coverage.xml -f sonar</code></pre>
+  <p>Inputs must all come from the same command (all test runs, or all deployments). Full workflow:
+    <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/blob/main/docs/ci/github-actions-parallel-merge.yml">github-actions-parallel-merge.yml</a>.</p>
+
+  <h2 id="other">Jenkins, Bitbucket, Bamboo and others</h2>
+  <p>Any tool that reads a standard coverage format works. Pick the format it reads, such as <code>cobertura</code> or
+    <code>jacoco</code> for Jenkins, <code>clover</code> for Bitbucket and Bamboo, or <code>lcovonly</code> for Coveralls, and
+    publish the file the way that tool expects. <a href="../formats/">All formats</a>.</p>
+
+  <h2 id="deploy">Coverage from a deployment</h2>
+  <p>The examples run tests with <code>sf apex run test</code>. To use the coverage of a deployment or validation instead:</p>
+  <pre><code>sf project deploy start --test-level RunLocalTests --coverage-formatters json --results-dir coverage
+sf acc-transformer transform -j coverage/coverage/coverage.json -r coverage.xml -f sonar</code></pre>
+  <p>A validation scoped to a pull request's changes, for example with sfdx-git-delta, gives coverage of just the changed Apex. The
+    manifest has to include the classes or triggers under test, not only test classes, or the coverage is empty.</p>
+
+  <footer>
+    <p><a href="../">apex-code-coverage-transformer</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/apex-code-coverage-transformer">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>

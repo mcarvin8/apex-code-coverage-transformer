@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hooks · apex-code-coverage-transformer</title>
+<meta name="description" content="Transform Salesforce Apex coverage automatically after sf project deploy and sf apex run test, and post coverage PR comments from sfdx-hardis.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="apex-code-coverage-transformer">
+<meta property="og:title" content="Automatic Apex coverage reports after deploys and test runs">
+<meta property="og:description" content="Hooks for the Salesforce CLI and sfdx-hardis, with coverage PR comments.">
+<meta property="og:url" content="https://mcarvin8.github.io/apex-code-coverage-transformer/hooks/">
+<meta property="og:image" content="https://mcarvin8.github.io/apex-code-coverage-transformer/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="apex-code-coverage-transformer: Apex coverage for SonarQube, Codecov, GitLab and more">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/apex-code-coverage-transformer/hooks/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">apex-code-coverage-transformer</a><a href="../integrations/">Integrations</a><a href="../formats/">Formats</a><a href="./" aria-current="page">Hooks</a><a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a></nav>
+<main class="prose">
+  <h1>Hooks</h1>
+  <p class="sub">Add <code>.apexcodecovtransformer.config.json</code> to the project root and the plugin transforms coverage on its own
+    after Salesforce CLI and sfdx-hardis commands, with no extra step in your pipeline.</p>
+
+  <h2 id="salesforce-cli">Salesforce CLI</h2>
+  <p>The hook runs after <code>sf project deploy start</code>, <code>validate</code>, <code>report</code> and <code>resume</code>,
+    and after <code>sf apex run test</code> and <code>sf apex get test</code>:</p>
+  <pre><code>{
+  "deployCoverageJsonPath": "coverage/coverage/coverage.json",
+  "testCoverageJsonPath": "coverage/test-result-codecoverage.json",
+  "outputReportPath": "coverage.xml",
+  "format": "sonar",
+  "minCoverage": 75,
+  "maxAnnotations": 50,
+  "excludePatterns": "**/*Test*,**/mock/**"
+}</code></pre>
+  <p>Run the commands with the JSON coverage output the paths point to:</p>
+  <pre><code>sf project deploy start --coverage-formatters json --results-dir coverage
+sf apex run test --code-coverage --output-dir coverage</code></pre>
+  <p>The hook handles one coverage file per command. To merge several runs, such as split test batches, run
+    <code>sf acc-transformer transform</code> with several <code>-j</code> flags after they finish.</p>
+
+  <h2 id="sfdx-hardis">sfdx-hardis</h2>
+  <p>With <a href="https://sfdx-hardis.cloudity.com/">sfdx-hardis</a> 8.25.0 or later, the plugin listens for the events sfdx-hardis
+    sends when a validation, deployment or Apex test run finishes. The event gives the coverage file, so the config needs no paths:</p>
+  <pre><code>{
+  "outputReportPath": "coverage.xml",
+  "format": "sonar",
+  "minCoverage": 75,
+  "maxAnnotations": 50,
+  "excludePatterns": "**/*Test*,**/mock/**",
+  "pullRequestComment": true
+}</code></pre>
+  <div class="scroll"><table>
+    <tr><th>Event</th><th>Sent by</th></tr>
+    <tr><td><code>sfdx-hardis:validation-done</code></td><td><code>sf hardis project deploy smart</code> in check mode, <code>deploy validate</code>, <code>deploy start --dry-run</code></td></tr>
+    <tr><td><code>sfdx-hardis:deployment-done</code></td><td><code>sf hardis project deploy smart</code>, <code>deploy start</code>, <code>deploy quick</code></td></tr>
+    <tr><td><code>sfdx-hardis:apex-tests-done</code></td><td><code>sf hardis org test apex</code></td></tr>
+  </table></div>
+  <p>On each event the plugin writes the reports and posts a Markdown coverage summary, least-covered files first, as a pull request
+    comment through the git provider sfdx-hardis uses: GitHub, GitLab, Azure DevOps or Bitbucket. Validations, deployments and test
+    runs each get one comment, which later runs update. Set <code>pullRequestComment</code> to <code>false</code> to only write the
+    reports.</p>
+  <ul>
+    <li>The summary counts only Apex in the project's package directories, so it can differ from the org-wide coverage sfdx-hardis
+      checks.</li>
+    <li><code>minCoverage</code> marks the comment as failing but doesn't fail the command. Use sfdx-hardis's
+      <code>apexTestsMinCoverageOrgWide</code> to fail the job.</li>
+    <li>The <code>sf project deploy</code> and <code>sf apex run test</code> commands sfdx-hardis runs underneath are skipped, so the
+      coverage is transformed once.</li>
+  </ul>
+
+  <h2 id="options">Config options</h2>
+  <div class="scroll"><table>
+    <tr><th>Key</th><th>Required</th><th>Description</th></tr>
+    <tr><td><code>deployCoverageJsonPath</code></td><td>For deploys</td><td>Path to the deploy coverage JSON.</td></tr>
+    <tr><td><code>testCoverageJsonPath</code></td><td>For test runs</td><td>Path to the test coverage JSON.</td></tr>
+    <tr><td><code>outputReportPath</code></td><td>No</td><td>Where to write the report (default <code>coverage.xml</code>, <code>.info</code> or <code>.json</code> by format).</td></tr>
+    <tr><td><code>format</code></td><td>No</td><td>Formats, comma-separated (default <code>sonar</code>). <a href="../formats/">All formats</a>.</td></tr>
+    <tr><td><code>ignorePackageDirectories</code></td><td>No</td><td>Package directories to leave out, comma-separated.</td></tr>
+    <tr><td><code>minCoverage</code></td><td>No</td><td>Fails when overall line coverage is below this percentage.</td></tr>
+    <tr><td><code>maxAnnotations</code></td><td>No</td><td>Most annotations for the <code>github-actions</code> format (default 50).</td></tr>
+    <tr><td><code>excludePatterns</code></td><td>No</td><td>Glob patterns of files to leave out, comma-separated.</td></tr>
+    <tr><td><code>pullRequestComment</code></td><td>No</td><td>sfdx-hardis only: post the coverage summary on the pull request (default <code>true</code>).</td></tr>
+  </table></div>
+
+  <footer>
+    <p><a href="../">apex-code-coverage-transformer</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/apex-code-coverage-transformer">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/apex-code-coverage-transformer/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>
