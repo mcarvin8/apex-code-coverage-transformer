@@ -9,6 +9,8 @@
 
 Transforms (and optionally merges) Apex code coverage from Salesforce deployments, test runs, or an org into reports used by SonarQube, Codecov, GitHub, GitLab, Azure DevOps, Bitbucket, and other tools, keeping coverage visible across pull requests, CI/CD pipelines, and code quality platforms.
 
+**Website: <https://mcarvin8.github.io/apex-code-coverage-transformer/>**: [integrations](https://mcarvin8.github.io/apex-code-coverage-transformer/integrations/) for SonarQube, Codecov, GitHub, GitLab and Azure DevOps, [report formats](https://mcarvin8.github.io/apex-code-coverage-transformer/formats/) and [hooks](https://mcarvin8.github.io/apex-code-coverage-transformer/hooks/).
+
 > [!WARNING]
 > **v4 breaking change:** v3 and earlier automatically re-numbered deploy command coverage lines that Salesforce reported beyond the end of a file. Salesforce fixed this bug server-side in Winter '27 (API v68.0), regardless of the `--api-version` used on the deploy, so v4 removes the re-numbering and passes deploy coverage lines through exactly as reported. Test-command coverage is unaffected. See [Troubleshooting](#troubleshooting) for details.
 
