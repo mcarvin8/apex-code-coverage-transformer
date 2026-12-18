@@ -380,6 +380,7 @@
   "types": "./lib/index.d.ts",
   "type": "module",
   "author": "Matt Carvin",
+  "homepage": "https://mcarvin8.github.io/apex-code-coverage-transformer/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mcarvin8/apex-code-coverage-transformer.git"
