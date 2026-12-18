@@ -6,7 +6,7 @@
     "@oclif/core": "5.1.17",
     "@salesforce/core": "9.6.6",
     "@salesforce/sf-plugins-core": "13.0.14",
-    "sfdx-hardis": "8.28.1"
+    "sfdx-hardis": "8.29.0"
   },
   "devDependencies": {
     "@actions/core": "3.0.1",
