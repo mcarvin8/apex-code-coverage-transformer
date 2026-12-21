@@ -5,6 +5,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [5.2.1](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.2.0...v5.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **npm:** bump the npm group with 9 updates ([#470](https://github.com/mcarvin8/apex-code-coverage-transformer/issues/470)) ([32016dd](https://github.com/mcarvin8/apex-code-coverage-transformer/commit/32016dd399ccb9e0dcea876c12d87f70c3b4f6b6))
+
 ## [5.2.0](https://github.com/mcarvin8/apex-code-coverage-transformer/compare/v5.1.1...v5.2.0) (2026-12-08)
 
 

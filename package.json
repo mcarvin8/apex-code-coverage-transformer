@@ -1,7 +1,7 @@
 {
   "name": "apex-code-coverage-transformer",
   "description": "Transform Salesforce Apex code coverage into reports for SonarQube, SonarCloud, GitHub, GitLab, Azure, and Bitbucket.",
-  "version": "5.2.0",
+  "version": "5.2.1",
   "dependencies": {
     "@oclif/core": "5.1.18",
     "@salesforce/core": "9.8.1",
