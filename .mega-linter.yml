@@ -29,6 +29,7 @@ DISABLE_LINTERS:
   - SPELL_CSPELL
   - SPELL_MISSPELL
   - SPELL_PROSELINT
+  - TYPESCRIPT_BIOME # Biome runs from package.json; MegaLinter bundles an older version that formats differently
   - TYPESCRIPT_ES
   - TYPESCRIPT_PRETTIER
   - TYPESCRIPT_STANDARD
