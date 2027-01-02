@@ -3,10 +3,10 @@
   "description": "Transform Salesforce Apex code coverage into reports for SonarQube, SonarCloud, GitHub, GitLab, Azure, and Bitbucket.",
   "version": "5.2.1",
   "dependencies": {
-    "@oclif/core": "5.1.18",
+    "@oclif/core": "5.1.20",
     "@salesforce/core": "9.8.3",
     "@salesforce/sf-plugins-core": "13.0.15",
-    "sfdx-hardis": "8.30.0"
+    "sfdx-hardis": "8.32.0"
   },
   "devDependencies": {
     "@actions/core": "3.0.1",
@@ -15,19 +15,19 @@
     "@commitlint/config-conventional": "21.3.0",
     "@salesforce/cli-plugins-testkit": "5.3.103",
     "@salesforce/dev-config": "4.3.3",
-    "@stryker-mutator/core": "10.2.0",
-    "@stryker-mutator/vitest-runner": "10.2.0",
+    "@stryker-mutator/core": "10.3.0",
+    "@stryker-mutator/vitest-runner": "10.3.0",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
     "husky": "9.1.7",
-    "knip": "6.57.0",
+    "knip": "6.59.0",
     "lint-staged": "17.7.1",
     "ls-engines": "0.10.1",
     "oclif": "6.0.22",
     "pkg-pr-new": "0.0.96",
     "shx": "0.4.0",
-    "tsx": "4.23.16",
+    "tsx": "4.23.18",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
     "wireit": "0.15.0"
